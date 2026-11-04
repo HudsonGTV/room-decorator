@@ -24,27 +24,26 @@ func _input(event):
 func place_cube(mouse_position: Vector2):
 
 	var grid_location = get_grid_location(mouse_position)
-	
 	if grid_location == null:
 		return
 	
 	print("Grid placement at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
-
-	# placeholder cube
-	var cube = MeshInstance3D.new()
-	var cube_mesh = BoxMesh.new()
-	cube_mesh.size = Vector3(1, 1, 1)
-	cube.mesh = cube_mesh
-
-	# put cube in center of grid cell
-	cube.global_position = Vector3(grid_location.x, 0.5, grid_location.y)
-
-	# add cube to scene
-	get_tree().current_scene.add_child(cube)
 	
-	var is_set = grid_manager.set_cell(worldcoords_to_grid(grid_location), Item.new("Cube", 50, "NEW", 1))
+	var is_set = grid_manager.set_cell(grid_location, Item.new("Cube", 50, "NEW", 1))
 	if !is_set:
 		print("item not set in grid")
+
+	# placeholder cube
+	#var cube = MeshInstance3D.new()
+	#var cube_mesh = BoxMesh.new()
+	#cube_mesh.size = Vector3(1, 1, 1)
+	#cube.mesh = cube_mesh
+
+	# put cube in center of grid cell
+	#cube.global_position = Vector3(grid_location.x, 0.5, grid_location.y)
+
+	# add cube to scene
+	#get_tree().current_scene.add_child(cube)
 
 func remove_cube(mouse_position: Vector2):
 	var grid_location = get_grid_location(mouse_position)
@@ -52,6 +51,11 @@ func remove_cube(mouse_position: Vector2):
 		return
 	
 	print("Grid removal at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
+	
+	# remove cube
+	var is_remove = grid_manager.unset_cell(grid_location)
+	if !is_remove:
+		print("item not removed in grid")
 	return
 
 # convert mouse click position into grid position
@@ -81,11 +85,4 @@ func get_grid_location(mouse_position: Vector2):
 	var world_x = -grid_half_size + (grid_x + 0.5) * grid_manager.CELL_SIZE
 	var world_z = -grid_half_size + (grid_z + 0.5) * grid_manager.CELL_SIZE
 	
-	return Vector2(world_x, world_z)
-
-func worldcoords_to_grid(world_coords: Vector2) -> Vector2:
-	var offset = Vector2(grid_manager.GRID_SIZE / 2, grid_manager.GRID_SIZE / 2)
-	return Vector2(
-		world_coords.x + offset.x,
-		-world_coords.y + offset.y
-	)
+	return Vector3(world_x, 0.0, world_z)
