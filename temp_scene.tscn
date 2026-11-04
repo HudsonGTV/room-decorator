@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://uu8maoj2esg6"]
 
 [ext_resource type="Script" uid="uid://0n6yddii402f" path="res://item_placer.gd" id="1_bmn5f"]
+[ext_resource type="Script" uid="uid://by7q2gjpy0alk" path="res://grid_manager.gd" id="2_nrdml"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_6iah7"]
 size = Vector2(15, 15)
@@ -10,16 +11,17 @@ albedo_color = Color(0.78352344, 0.7835234, 0.7835234, 1)
 
 [node name="temp_scene" type="Node3D" unique_id=1421648729]
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1867046359]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 12, 10)
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1867046359 node_paths=PackedStringArray("grid_manager")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 12, -10)
 projection = 1
 size = 15.0
+script = ExtResource("1_bmn5f")
+grid_manager = NodePath("../Floor")
 
-[node name="Floor" type="MeshInstance3D" parent="." unique_id=729304575 node_paths=PackedStringArray("camera")]
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=729304575]
 mesh = SubResource("PlaneMesh_6iah7")
 surface_material_override/0 = SubResource("StandardMaterial3D_r33cx")
-script = ExtResource("1_bmn5f")
-camera = NodePath("../Camera3D")
+script = ExtResource("2_nrdml")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=332966641]
 transform = Transform3D(0.70710677, 0.49999997, -0.49999997, 0, 0.70710677, 0.70710677, 0.70710677, -0.49999997, 0.49999997, 0, 0, 0)
