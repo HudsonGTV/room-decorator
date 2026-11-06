@@ -11,6 +11,9 @@ var cubes: Array = []
 # shared resources so every cube doesn't allocate its own mesh
 var _cube_mesh: BoxMesh
 
+#signal for Objective Manager to recheck which objectives have been satisfied
+signal grid_changed(Array)
+
 # setup
 func _ready() -> void:
 	_cube_mesh = BoxMesh.new()
@@ -55,6 +58,7 @@ func set_cell(world_pos: Vector3, item: Item) -> bool:
 	grid[cell.x][cell.y] = item
 	_update_cube(cell.x, cell.y)
 	print_grid()
+	grid_changed.emit(grid)   #May want to move? Not sure where best to place
 	return true
 
 func unset_cell(world_pos: Vector3) -> bool:
@@ -66,6 +70,7 @@ func unset_cell(world_pos: Vector3) -> bool:
 	grid[cell.x][cell.y] = null
 	_update_cube(cell.x, cell.y)
 	print_grid()
+	grid_changed.emit(grid) #May want to move? Not sure where best to place
 	return true
 
 func get_cell(world_pos: Vector3) -> Item:
@@ -108,6 +113,7 @@ func _update_cube(x: int, y: int) -> void:
 	mat.albedo_color = _color_for_item(item)
 	cube.material_override = mat
 # swap in item.color here if your Item class has one
+
 func _color_for_item(item) -> Color:
 	var hue := fmod(abs(item.id) * 0.61803398875, 1.0)
 	return Color.from_hsv(hue, 0.65, 0.95)

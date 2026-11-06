@@ -29,7 +29,7 @@ func place_cube(mouse_position: Vector2):
 	
 	print("Grid placement at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
 	
-	var is_set = grid_manager.set_cell(grid_location, Item.new("Cube", 50, "NEW", 1))
+	var is_set = grid_manager.set_cell(grid_location, Item.new("Cube", 50, "NEW","Red", 1))
 	if !is_set:
 		print("item not set in grid")
 

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://0n6yddii402f" path="res://item_placer.gd" id="1_bmn5f"]
 [ext_resource type="Script" uid="uid://by7q2gjpy0alk" path="res://grid_manager.gd" id="2_nrdml"]
+[ext_resource type="PackedScene" uid="uid://wc72j5da1ahr" path="res://ObjectiveCode/objective_manager.tscn" id="3_x6soy"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_6iah7"]
 size = Vector2(15, 15)
@@ -25,3 +26,7 @@ script = ExtResource("2_nrdml")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=332966641]
 transform = Transform3D(0.70710677, 0.49999997, -0.49999997, 0, 0.70710677, 0.70710677, 0.70710677, -0.49999997, 0.49999997, 0, 0, 0)
+
+[node name="ObjectiveManager" parent="." unique_id=924455408 instance=ExtResource("3_x6soy")]
+
+[connection signal="grid_changed" from="Floor" to="ObjectiveManager" method="update_objectives"]

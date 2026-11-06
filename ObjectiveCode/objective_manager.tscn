@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://wc72j5da1ahr"]
+
+[ext_resource type="Script" uid="uid://1oi1ofbe7sli" path="res://ObjectiveCode/objective_manager.gd" id="1_0ju3l"]
+
+[node name="ObjectiveManager" type="Control" unique_id=924455408]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+grow_horizontal = 0
+script = ExtResource("1_0ju3l")
+
+[node name="Objectives" type="VBoxContainer" parent="." unique_id=1662379106]
+layout_mode = 0
+offset_left = -300.0
+offset_right = -21.0
+offset_bottom = 75.0
