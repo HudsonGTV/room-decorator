@@ -109,6 +109,7 @@ func _update_cube(x: int, y: int) -> void:
 		cube.position = grid_to_worldcoords(Vector2i(x, y))
 		add_child(cube)
 		cubes[x][y] = cube
+		#TODO: render cube in correct direction
 	
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = _color_for_item(item)
