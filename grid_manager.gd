@@ -61,17 +61,18 @@ func set_cell(world_pos: Vector3, item: Item) -> bool:
 	grid_changed.emit(grid)   #May want to move? Not sure where best to place
 	return true
 
-func unset_cell(world_pos: Vector3) -> bool:
+func unset_cell(world_pos: Vector3) -> Item:
 	var cell = worldcoords_to_grid(world_pos)
 	# ensure position isnt outside grid
 	if cell.x < 0 or cell.x >= GRID_SIZE or cell.y < 0 or cell.y >= GRID_SIZE:
-		return false
+		return null
 	
+	var ret = grid[cell.x][cell.y]
 	grid[cell.x][cell.y] = null
 	_update_cube(cell.x, cell.y)
 	print_grid()
 	grid_changed.emit(grid) #May want to move? Not sure where best to place
-	return true
+	return ret
 
 func get_cell(world_pos: Vector3) -> Item:
 	var cell = worldcoords_to_grid(world_pos)

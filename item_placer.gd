@@ -17,46 +17,56 @@ func _input(event):
 	# detect left mouse clicks
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			place_cube(event.position)
+			#TODO: ensure you make selected item to place accessible so we can place it here
+			place_cube(event.position, Item.new("Cube", 50, "NEW","Red", 1))
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			remove_cube(event.position)
 	
-func place_cube(mouse_position: Vector2):
+func place_cube(mouse_position: Vector2, item: Item) -> void:
 
 	var grid_location = get_grid_location(mouse_position)
 	if grid_location == null:
+		return
+	
+	# ensure user has money for said cube
+	if item.price > PlayerProperties.balance:
+		print("You cannot afford that item! Your balance is ${bal}, but the item costs ${cost}".format(
+			{
+				"bal": PlayerProperties.balance,
+				"cost": item.price
+			}
+		))
+		return
+	
+	var is_set = grid_manager.set_cell(grid_location, item)
+	if !is_set:
+		print("item not set in grid")
 		return
 	
 	print("Grid placement at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
 	
-	var is_set = grid_manager.set_cell(grid_location, Item.new("Cube", 50, "NEW","Red", 1))
-	if !is_set:
-		print("item not set in grid")
+	# subtract balance from user's account
+	PlayerProperties.balance -= item.price
+	print("Your balance is now ${bal}".format({"bal": PlayerProperties.balance}))
 
-	# placeholder cube
-	#var cube = MeshInstance3D.new()
-	#var cube_mesh = BoxMesh.new()
-	#cube_mesh.size = Vector3(1, 1, 1)
-	#cube.mesh = cube_mesh
-
-	# put cube in center of grid cell
-	#cube.global_position = Vector3(grid_location.x, 0.5, grid_location.y)
-
-	# add cube to scene
-	#get_tree().current_scene.add_child(cube)
-
-func remove_cube(mouse_position: Vector2):
+func remove_cube(mouse_position: Vector2) -> void:
 	var grid_location = get_grid_location(mouse_position)
 	if grid_location == null:
 		return
 	
-	print("Grid removal at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
 	
 	# remove cube
-	var is_remove = grid_manager.unset_cell(grid_location)
-	if !is_remove:
+	var item_removed = grid_manager.unset_cell(grid_location)
+	if item_removed == null:
 		print("item not removed in grid")
-	return
+		return
+	
+	print("Grid removal at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
+	
+	# update user's balance
+	#TODO: UPDATE USER BALANCE WITH ITEM VALUE
+	PlayerProperties.balance += item_removed.price
+	print("Your balance is now ${bal}".format({"bal": PlayerProperties.balance}))
 
 # convert mouse click position into grid position
 func get_grid_location(mouse_position: Vector2):
