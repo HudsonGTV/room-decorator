@@ -43,7 +43,7 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 		print("item not set in grid")
 		return
 	
-	print("Grid placement at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
+	print("Grid placement at ({x} {y})".format({"x": grid_location.x, "y": grid_location.z}))
 	
 	# subtract balance from user's account
 	PlayerProperties.balance -= item.price
@@ -61,7 +61,7 @@ func remove_cube(mouse_position: Vector2) -> void:
 		print("item not removed in grid")
 		return
 	
-	print("Grid removal at ({x} {y})".format({"x": grid_location.x, "y": grid_location.y}))
+	print("Grid removal at ({x} {y})".format({"x": grid_location.x, "y": grid_location.z}))
 	
 	# update user's balance
 	#TODO: UPDATE USER BALANCE WITH ITEM VALUE
