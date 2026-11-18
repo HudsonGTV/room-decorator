@@ -1,4 +1,8 @@
 extends Node
 class_name PlayerProperties
 
-static var balance: float = 500.0
+const STARTING_BALANCE: float = 500.0
+static var balance: float = STARTING_BALANCE
+
+static func reset_balance() -> void:
+	balance = STARTING_BALANCE

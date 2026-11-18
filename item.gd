@@ -9,13 +9,17 @@ enum { NORTH, EAST, SOUTH, WEST }
 @export var color : String = "null"  #probably use the built-in constructor Color(String) to get the actual value
 @export var id: int = 0
 @export var direction = Item.SOUTH
+@export var model: PackedScene
 
-func _init(name: String, price: float, condition: String, color : String, id: int):
+func _init(name: String = "Empty", price: float = 0.0,
+		condition: String = "NEW", color: String = "null",
+		id: int = 0, model: PackedScene = null):
 	self.name = name
 	self.price = price
 	self.condition = condition
 	self.id = id
 	self.color = color
+	self.model = model
 
 static func empty():
-	return Item.new("Empty", 0, "NEW", "null", 0)
+	return Item.new()
