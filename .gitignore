@@ -1,3 +1,9 @@
-# Godot 4+ specific ignores
+# Godot generated files
 .godot/
-/android/
+
+# Temporary files
+*.tmp
+
+# Windows generated files
+Thumbs.db
+Desktop.ini
