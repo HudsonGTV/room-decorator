@@ -1,0 +1,558 @@
+# Draws the game interface above the 3D room.
+extends CanvasLayer
+
+# ================== LUCIE'S CHANGE ==========================
+# Create a class to hold furniture variations
+class ItemType:
+	var name: String
+	# each array hold variations of a furniture type (e.g., styles of beds)
+	var items: Array[Item] = []
+	
+	func _init(type_name: String) -> void:
+		name = type_name
+	# add a new variant
+	func add_variant(item: Item) -> void:
+		items.append(item)
+# ================== END CHANGE ==============================
+
+# Connect camera w furniture scenes
+@export var placer: ItemPlacer
+@export var bed_model: PackedScene
+@export var desk_model: PackedScene
+@export var chair_model: PackedScene
+@export var lamp_model: PackedScene
+@export var coffee_table_model: PackedScene
+@export var armchair_model: PackedScene
+
+# furniture icons for inventory
+@export var bed_icon: Texture2D
+@export var desk_icon: Texture2D
+@export var chair_icon: Texture2D
+@export var lamp_icon: Texture2D
+@export var coffee_table_icon: Texture2D
+@export var armchair_icon: Texture2D
+@export var ui_font: Font
+
+
+# COLOR PALETTE!! utd-cutesy themed
+const PEACH = Color("#FFC978")
+const PINK = Color("#F9DEDE")
+const CREAM = Color("#FFF7ED")
+const SAGE = Color("#A6CE91")
+const TEAL = Color("#76C8C4")
+const ROSE = Color("#E6A0AA")
+const INK = Color("#634039")
+
+# ============ CHANGE THIS ===================
+# TEMPORARY, TURN ON AFTER INTEGREATING ObjectiveManager.
+@export var use_simple_challenge: bool = false			# this is a temporary variable referring to turning on/off objectives
+
+# Backup challenge settings (seconds and required furniture IDs).
+# OBJETIVE UI STATS FOR DISPLAY
+const GAME_DURATION = 120.0
+const REQUIRED_ITEMS = {1: "Bed", 2: "Desk", 3: "Chair"}
+# ============ END CHANGE THIS ===================
+
+# Track current challenge state
+var time_left: float = GAME_DURATION
+var game_running: bool = false
+
+# Furniture available for purchase
+# var catalog: Array[Item] = []
+# ======================== LUCIE's CHANGE ========================
+# An array that stores different types of furnitures (e.g., desks, lamps, beds)
+var item_types: Array[ItemType] = []
+var furniture_row: HBoxContainer
+var selected_type_index: int = -1
+# ======================== END CHANGE ============================
+
+# References to labels so they can be updated after creation
+var balance_label: Label
+var status_label: Label
+var timer_label: Label
+var objectives_label: Label
+var result_label: Label
+
+# SETUP: build the interface and connect backend signals.
+func _ready() -> void:
+	# Stop setup early if required scene references are missing
+	if placer == null or placer.grid_manager == null:
+		push_error("Assign Camera3D to GameUI's Placer field and Floor to the camera's Grid Manager.")
+		return
+	
+	# instantiate
+	create_catalog()
+	create_ui()
+	
+	# refresh UI whenever placement controller reports changes
+	placer.state_changed.connect(update_balance)
+	placer.message_changed.connect(update_message)
+	update_balance()
+	
+	# Only use  backup challenge when explicitly enabled
+	if use_simple_challenge:
+		placer.grid_manager.grid_changed.connect(update_objectives)
+		update_objectives(placer.grid_manager.grid)
+		placer.input_enabled = false
+		timer_label.text = "Time: 120s"
+		result_label.text = "Press Start to begin."
+
+# ======== READ ITEM FROM FILE AND CLASSIFY FURNITURE TYPE BASED ON NAME ==============
+
+# Funiture path and dictionary of category keywords
+const FURNITURE_PATH = "res://Assets/dorm_furniture_models/"
+const ICON_PATH = "res://Assets/icons/"
+
+const CATEGORY_KEYWORDS = {
+	"Lighting": ["lamp", "lightfixture"],
+	"Bed": ["bed"],
+	"Chair": ["chair", "sitting"],
+	"Sofa": ["sofa", "loveseat", "couch"],
+	"Table": ["table", "orbitalhighdining"],
+	"Desk": ["desk"],
+	"Shelf": ["shelf", "bookcase"],
+	"Bathroom": ["lavatory", "vanity", "sink"],
+	"Carpet": ["carpet", "rug"],	
+}
+# ===========================================================
+
+# Helper function to identify item category
+func get_category(file_name: String) -> String:
+	var normalized = file_name.to_lower()
+	normalized = normalized.replace("-", "")
+	normalized = normalized.replace("_", "")
+	
+	for category in CATEGORY_KEYWORDS:
+		for keyword in CATEGORY_KEYWORDS[category]:
+			if normalized.contains(keyword):
+				return category
+				
+	# Unidentifiable items
+	return "What-is-it"
+
+# Helper fucntion to find or create categories
+func get_or_create_type(category: String) -> ItemType:
+	# check if category alredy exists
+	for item_type in item_types:
+		if item_type.name == category:
+			return item_type
+			
+	# if not existed, create a new category for that item
+	var new_type = ItemType.new(category)
+	
+	# append newly found type to array of item types (categories)
+	item_types.append(new_type)
+	return new_type
+
+# Pricing for each category (for the ssake of simplicity, all variations
+# belonging to the same category will share the same price
+const CATEGORY_PRICES = {
+	"Bed": 100,
+	"Desk": 75,
+	"Chair": 40,
+	"Lighting": 30,
+	"Table": 50,
+	"Sofa": 100,
+	"Shelf": 60,
+	"Bathroom": 75,
+	"Carpet": 30
+}
+# CREATE FURNITURE CATALOG: name, price, condition, color, ID, model.
+func create_catalog() -> void:
+	item_types.clear()
+	
+	# access Assets folder
+	var directory = DirAccess.open(FURNITURE_PATH)
+	if directory == null:
+		push_error("Furniture folder not found.")
+		return
+	var next_id = 7
+	
+	# read the folder and parse each item based on their file name
+	for file_name in directory.get_files():
+		# ignore non .glb files
+		if file_name.get_extension().to_lower() != "glb":
+			continue
+		
+		# remove file extension
+		var item_name = file_name.get_basename()
+		
+		# identify category
+		var category = get_category(item_name)
+		var item_type = get_or_create_type(category)
+		
+		# load furniture model
+		var model = load(FURNITURE_PATH + file_name) as PackedScene
+		if model == null: continue
+		
+		# load matching PNG thumbnail
+		var icon_path = ICON_PATH + item_name + ".png"
+		var thumbnail: Texture2D = null
+		if ResourceLoader.exists(icon_path):
+			thumbnail = load(icon_path) as Texture2D
+		
+		# assign price
+		var price = CATEGORY_PRICES.get(category, 50)
+		
+		# create furniture object
+		var furniture = Item.new(item_name, price, "NEW", "", next_id, model)
+		furniture.thumbnail = thumbnail
+		# append item to category
+		item_type.add_variant(furniture)
+		
+		# automatically increment id by 1
+		next_id += 1
+		print("Added ", item_name, " to ", category)
+		
+
+		
+# This function executes when a player clicks a category button
+func select_type(index: int) -> void:
+	selected_type_index = index
+	var category = item_types[index]
+	
+	for child in furniture_row.get_children():
+		furniture_row.remove_child(child)
+		child.queue_free()
+	
+	# display every furniture vasriant
+	for item in category.items:
+		var button = Button.new()
+		
+		button.custom_minimum_size = Vector2(110, 100)
+		button.icon = item.thumbnail
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		
+		# display item quantity underneath item thumbnail
+		var quantity = PlayerProperties.get_quantity(item.id)
+		
+		# --------- Debug is ON--------------
+		if PlayerProperties.DEBUG_SWITCH:
+			button.text = "Available"
+		# ------------------------------
+		
+		elif quantity > 0:
+			button.text = "x%d" % quantity
+		else:
+			button.text = "Not available"
+
+		button.disabled = quantity == 0
+		
+		button.tooltip_text = item.name
+		
+		style_button(button, CREAM)
+		# change color on tabs where the funiture is not available
+		button.add_theme_stylebox_override("disabled", make_style(Color("#D5C5BA")))
+		button.add_theme_color_override("font_disabled_color", Color("#806D62"))
+
+		furniture_row.add_child(button)
+		button.pressed.connect(preview_item.bind(item))
+
+# shop.ui will call this  function when the player click "Yes"
+# when they buy an item
+func purchase_item(item: Item) -> bool:
+	if not PlayerProperties.purchase_item(item):
+		return false
+
+	update_balance()
+	return true
+
+func preview_item(item: Item) -> void:
+	placer.choose_item(item)
+	status_label.text = "Selected: " + item.name
+	print("Selected: ", item.name)
+		
+# CREATE INTERFACE: top header, bottom catalog and action buttons.
+func create_ui() -> void:
+	# full-screen parent ignores mouse input outside actual UI panels.
+	var root = Control.new()
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	
+	root.theme = Theme.new()
+
+	# font
+	if ui_font != null:
+		root.theme.default_font = ui_font
+	root.theme.default_font_size = 16
+
+	# top header: title, optional challenge timer and Comet Cash.
+	var top = HBoxContainer.new()
+	root.add_child(top)
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 18
+	top.offset_right = -142
+	top.offset_top = 10
+	top.offset_bottom = 62
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 12)
+
+	# standalone game title
+	var title = make_label("Decorating My Dorm", 22)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+
+	# optional challenge timer
+	if use_simple_challenge:
+		timer_label = make_label("Time: 120s", 20)
+		top.add_child(timer_label)
+
+	# white rounded Comet Cash bar
+	var cash_panel = PanelContainer.new()
+	cash_panel.add_theme_stylebox_override("panel", make_style(CREAM, 18))
+	cash_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cash_panel.custom_minimum_size = Vector2(0, 40)
+	top.add_child(cash_panel)
+
+	# balance text inside the white bar
+	balance_label = make_label("", 20)
+	balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cash_panel.add_child(balance_label)
+
+	# ====================== FURNITURE SELECTION BAR =================
+	# Bottom ivnentory: furniture cards and editing buttons.
+	var panel = PanelContainer.new()
+	root.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_left = 12
+	panel.offset_right = -12
+	panel.offset_top = -200
+	panel.offset_bottom = -15
+	panel.add_theme_stylebox_override("panel", make_style(PEACH, 18))
+	
+	# ======================= BUILD BUTTON ===========================
+	# hide iventory panel
+	panel.hide()
+	
+	# create "Build" button
+	var build_button = Button.new()
+	root.add_child(build_button)
+	
+	# button's layout and shape
+	build_button.text = "Build"
+	build_button.custom_minimum_size = Vector2(96, 96)
+	build_button.focus_mode = Control.FOCUS_NONE
+	
+	style_button(build_button, SAGE)
+	build_button.add_theme_stylebox_override("normal", make_style(SAGE, 48))
+	build_button.add_theme_stylebox_override("hover", make_style(SAGE.lightened(0.10), 48))
+	build_button.add_theme_stylebox_override("pressed", make_style(SAGE.darkened(0.12), 48))
+	
+	# Build Button position
+	build_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	build_button.offset_left = -116
+	build_button.offset_right = -20
+	build_button.offset_top = -378
+	build_button.offset_bottom = -282
+	
+	# show/hide inventory when "Build" is clicked
+	build_button.pressed.connect(func(): panel.visible = not panel.visible)
+	
+	# =========================================================================
+	
+	# create bottom inventory fird
+	var column = VBoxContainer.new()
+	panel.add_child(column)
+	column.add_theme_constant_override("separation", 6)
+	var toolbar = HBoxContainer.new()
+	column.add_child(toolbar)
+	
+	# ========================================
+	# create bottom inventory title
+	var catalog_title = make_label("Furniture Catalog", 20)
+	catalog_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar.add_child(catalog_title)
+	
+	# add buttons to bottom inventory
+	style_button(add_button(toolbar, "Rotate", placer.rotate_selected), TEAL)
+	style_button(add_button(toolbar, "Delete", placer.delete_selected), ROSE)
+	if use_simple_challenge:
+		style_button(add_button(toolbar, "Start / Restart", start_game), SAGE)
+		style_button(add_button(toolbar, "Finish", finish_game), SAGE)
+	else:
+		style_button(add_button(toolbar, "Reset Room", placer.reset_room), SAGE)
+	
+	# ============================= LUCIE's CHANGE =============================
+	# Create a tab for each item category
+	var tabs = HBoxContainer.new()
+	column.add_child(tabs)
+	tabs.add_theme_constant_override("separation", 6)
+			
+	# Create category buttons
+	for i in range(item_types.size()):
+		
+		# tabs
+		var tab_buttons: Array[Button] = []
+		
+		var category = item_types[i]
+		var tab = add_button(tabs, category.name, select_type.bind(i))
+		
+		tab.custom_minimum_size.y = 38
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		style_button(tab, CREAM)
+		
+		tab_buttons.append(tab)
+	
+	# Scrollable furniture thumbnail container
+	var scroll = ScrollContainer.new()
+	scroll.custom_minimum_size.y = 110
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	
+	furniture_row = HBoxContainer.new()
+	furniture_row.add_theme_color_override("saperation", 8)
+	scroll.add_child(furniture_row)
+	
+	# Status feedback and keyboard controls
+	status_label = make_label("Choose furniture to begin.", 15)
+	# column.add_child(status_label)
+	var help = make_label("Drag near the base to move | R: rotate | Delete: remove | Esc: cancel", 13)
+	# column.add_child(help)
+
+	# Only create backup objective labels if the backup challenge is enabled
+	if use_simple_challenge:
+		var goals = PanelContainer.new()
+		root.add_child(goals)
+		
+		goals.offset_left = 14
+		goals.offset_top = 76
+		goals.offset_right = 250
+		goals.add_theme_stylebox_override("panel", make_style(PINK, 16))
+		
+		var goal_column = VBoxContainer.new()
+		goals.add_child(goal_column)
+		objectives_label = make_label("", 16)
+		goal_column.add_child(objectives_label)
+		
+		result_label = make_label("", 16)
+		result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		result_label.custom_minimum_size.x = 200
+		
+		goal_column.add_child(result_label)
+
+# HELPER FXN: MAKE STYLE - rounded backgrounds with a subtle outline and padding
+func make_style(color: Color, radius: int = 12) -> StyleBoxFlat:
+	var style = StyleBoxFlat.new()
+	
+	style.bg_color = color
+	
+	style.set_corner_radius_all(radius)
+	style.set_border_width_all(1)
+	style.border_color = color.darkened(0.12)
+	
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	
+	return style
+
+# BUTTON STYLE: normal, hover and pressed appearances.
+func style_button(button: Button, color: Color) -> void:
+	button.add_theme_stylebox_override("normal", make_style(color))
+	button.add_theme_stylebox_override("hover", make_style(color.lightened(0.10)))
+	button.add_theme_stylebox_override("pressed", make_style(color.darkened(0.12)))
+	
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(state, INK)
+
+# LABEL HELPER: keep font size and text color consistent.
+func make_label(value: String, font_size: int) -> Label:
+	var label = Label.new()
+	
+	label.text = value
+	
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", INK)
+	
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	
+	return label
+
+# BUTTON HELPER: create a button and connect its pressed signal.
+func add_button(container: Container, label: String, action: Callable) -> Button:
+	var button = Button.new()
+	
+	button.text = label
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(action)
+	
+	container.add_child(button)
+	
+	return button
+
+# UPDATE BALANCE: display current player funds.
+func update_balance() -> void:
+	balance_label.text = "Comet Cash: $%d" % PlayerProperties.balance
+	if selected_type_index >= 0:
+		select_type(selected_type_index)
+# UPDATE STATUS: show placement, deletion and error messages.
+func update_message(message: String) -> void:
+	status_label.text = message
+
+# START CHALLENGE: clear the room, restore money and restart the timer.
+func start_game() -> void:
+	placer.reset_room()
+	time_left = GAME_DURATION
+	game_running = true
+	placer.input_enabled = true
+	
+	timer_label.text = "Time: 120s"
+	result_label.text = "Decorate before Temoc arrives!"
+
+# COUNTDOWN: subtract elapsed time each frame, not one second per frame.
+func _process(delta: float) -> void:
+	if not game_running:
+		return
+		
+	time_left = maxf(0.0, time_left - delta)
+	timer_label.text = "Time: %ds" % ceili(time_left)
+	
+	if time_left <= 0.0:
+		finish_game()
+
+# FIND ITEMS: collect unique IDs of placed furniture.
+func get_placed_ids(grid_data: Array) -> Array:
+	var found: Array = []
+	
+	for row in grid_data:
+		for item in row:
+			if item != null and item.id not in found:
+				found.append(item.id)
+				
+	return found
+
+# UPDATE BACKUP OBJECTIVES: show which required items are present.
+func update_objectives(grid_data: Array) -> void:
+	var found = get_placed_ids(grid_data)
+	var objective_text = "Required furniture:\n"
+	
+	for id in REQUIRED_ITEMS:
+		objective_text += ("[X] " if id in found else "[ ] ") + REQUIRED_ITEMS[id] + "\n"
+		
+	objectives_label.text = objective_text
+
+# END CHALLENGE: disable placement and evaluate the final room.
+func finish_game() -> void:
+	if not game_running:
+		return
+		
+	game_running = false
+	placer.input_enabled = false
+	placer.selected_item = null
+	placer.clear_selection()
+	
+	var found = get_placed_ids(placer.grid_manager.grid)
+	var completed = 0
+	
+	for id in REQUIRED_ITEMS:
+		if id in found:
+			completed += 1
+			
+	if completed == REQUIRED_ITEMS.size():
+		result_label.text = "YOU SURVIVED TEMOC!"
+	else:
+		result_label.text = "TEMOC GOT YOU! %d/%d objectives" % [completed, REQUIRED_ITEMS.size()]

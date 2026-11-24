@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://cqgblhyegi0bd"]
+
+[ext_resource type="PackedScene" uid="uid://p6tud0h08yvx" path="res://Assets/dorm_furniture_models/coffee_table.glb" id="1_mfmiu"]
+
+[node name="coffeeTable" type="Node3D" unique_id=1244173404]
+
+[node name="coffee_table2" parent="." unique_id=1401204219 instance=ExtResource("1_mfmiu")]
+transform = Transform3D(1.8, 0, 0, 0, 1.8, 0, 0, 0, 1.8, 0, 0, 0)

@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://dsebkttpa2cmy"]
+
+[ext_resource type="PackedScene" uid="uid://biyfswx5p18if" path="res://Assets/dorm_furniture_models/chair.glb" id="1_v5m07"]
+
+[node name="chair2" type="Node3D" unique_id=361051249]
+
+[node name="chair2" parent="." unique_id=653715843 instance=ExtResource("1_v5m07")]
+transform = Transform3D(1.8, 0, 0, 0, 1.8, 0, 0, 0, 1.8, 0, 0, 0)
