@@ -1,5 +1,5 @@
 class_name Objective
-extends HBoxContainer
+extends PanelContainer
 
 var x_image = preload("res://ObjectiveCode/fail.png")
 var check_image = preload("res://ObjectiveCode/success.png")
@@ -8,8 +8,8 @@ var description : String = "None"
 var req_function : Callable = Requirement.test
 
 func _ready() -> void:
-	$VBoxContainer/Progress.texture = x_image
-	$Description.text = description
+	$Hbox/VBoxContainer/Progress.texture = x_image
+	$Hbox/Description.text = description
 	
 func set_description(s:String):
 	description = s
@@ -19,12 +19,12 @@ func set_func(fn: Callable):
 	
 func update(grid : Array) -> bool:
 	if(checkProgress(grid)):
-		if($VBoxContainer/Progress.texture == x_image):
-			$VBoxContainer/Progress.texture = check_image
+		if($Hbox/VBoxContainer/Progress.texture == x_image):
+			$Hbox/VBoxContainer/Progress.texture = check_image
 		return true
 	else:
-		if($VBoxContainer/Progress.texture == check_image):
-			$VBoxContainer/Progress.texture = x_image
+		if($Hbox/VBoxContainer/Progress.texture == check_image):
+			$Hbox/VBoxContainer/Progress.texture = x_image
 		return false
 		
 func checkProgress(grid) -> bool:

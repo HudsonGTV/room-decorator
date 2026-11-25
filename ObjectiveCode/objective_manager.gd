@@ -3,13 +3,47 @@ extends Control
 @onready var objectives : VBoxContainer = $Objectives
 
 var obj_display = preload("res://ObjectiveCode/objective_display.tscn")
-
+signal request_update
+func _ready():
+	get_tree().create_timer(30).timeout.connect(defeat)
+	var r = Requirement
+	create_objective("Lighting must cost more than 120 Comet Cash", 
+		func fn(grid):
+			return r.Greater_than(r.Sum.bind(grid, r.Is_Type.bind("Lighting"), r.Price.bind()), 120)
+	)
+	create_objective("All lights are adjacent to a desk", 
+		func fn(grid):
+			return r.Each(grid,
+				r.Is_Type.bind("Lighting"),
+				func fn2(light):
+					return r.Any(grid,
+						r.Is_Type.bind("Desk"),
+						r.Is_distance.bind(light, 1)	
+					)
+			)
+	)
+	create_objective("All desks have two empty adjacent squares",
+		func fn(grid):
+			return r.Each(grid,
+				r.Is_Type.bind("Desk"),
+				func fn2(desk):
+					return r.Greater_than(
+						r.Count.bind(grid,
+							r.Is_ID.bind(0),
+							r.Is_distance.bind(desk, 1)
+						),
+						1
+					)
+			)
+	)
+	request_update.emit()
+	
+	
 func create_objective(description : String, fn : Callable) -> void:
 	var new_obj = obj_display.instantiate()
 	new_obj.set_description(description)
 	new_obj.set_func(fn)
 	objectives.add_child(new_obj)
-	pass
 	
 func update_objectives(grid:Array) -> void:
 #pass the room grid into here, each objective will check against it to see if it is complete
@@ -24,35 +58,9 @@ func update_objectives(grid:Array) -> void:
 		victory()
 			
 func victory() -> void:
+	print("YOU WIN!!!")
 	pass #replace with wherever the actual victory function ends up being
-	
-func _process(delta: float) -> void:
-	var r = Requirement
-	if(Input.is_action_just_pressed("addObjective")):
-		create_objective("No cube should touch any other cube", 
-			func(grid):
-				return r.Each(
-					grid,
-					r.Is_ID.bind(1),
-					func(cube):
-						return r.Not(
-							r.Any.bind(
-								grid,
-								r.Is_ID.bind(1),
-								r.Is_distance.bind(cube,1)
-							)
-						)
-				)
-		)
-		create_objective("Total price is at over $1000", 
-			func(grid):
-				return r.Greater_than(
-					r.Sum.bind(
-						grid,
-						r.any.bind(),
-						r.Price.bind()
-					),
-					1000
-				)
-		
-		)
+
+func defeat() -> void:
+	print("YOU LOSE")
+	pass

@@ -70,6 +70,7 @@ mesh = SubResource("BoxMesh_y8db2")
 
 [node name="GameUI" type="CanvasLayer" parent="." unique_id=281494728 node_paths=PackedStringArray("placer")]
 script = ExtResource("4_dw8g6")
+use_simple_challenge = null
 placer = NodePath("../Camera3D")
 
 [node name="ShopLayer" type="CanvasLayer" parent="." unique_id=1629838020]
@@ -80,3 +81,4 @@ placer = NodePath("../Camera3D")
 environment = SubResource("Environment_y8db2")
 
 [connection signal="grid_changed" from="Floor" to="ObjectiveManager" method="update_objectives"]
+[connection signal="request_update" from="ObjectiveManager" to="Floor" method="_on_objective_manager_request_update"]

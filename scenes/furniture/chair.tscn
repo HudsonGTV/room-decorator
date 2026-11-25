@@ -1,8 +1,6 @@
 [gd_scene format=3 uid="uid://did5kckrf7pfi"]
 
-[ext_resource type="PackedScene" uid="uid://cvdhjdh3ew7th" path="res://Assets/dorm_furniture_models/armchair.glb" id="1_a4hm4"]
-
 [node name="armchair" type="Node3D" unique_id=289392995]
 
-[node name="armchair2" parent="." unique_id=745084378 instance=ExtResource("1_a4hm4")]
+[node name="armchair2" parent="." unique_id=745084378]
 transform = Transform3D(1.7, 0, 0, 0, 1.7, 0, 0, 0, 1.7, 0, 0, 0)

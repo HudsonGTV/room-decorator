@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://cf7pi23iqusr4"]
+
+[ext_resource type="Texture2D" uid="uid://g2dyk6gism4c" path="res://temoc.png" id="1_lc0cw"]
+[ext_resource type="Script" uid="uid://d0g1schqs3fa3" path="res://jumpscare.gd" id="2_dkw4f"]
+
+[node name="Jumpscare" type="Sprite2D" unique_id=1980701975]
+texture = ExtResource("1_lc0cw")
+script = ExtResource("2_dkw4f")

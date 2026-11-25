@@ -19,7 +19,7 @@ func _ready() -> void:
 	_cube_mesh = BoxMesh.new()
 	_cube_mesh.size = Vector3.ONE * 0.8
 	initialize_grid()
-
+	
 # update the grids
 func _process(delta: float) -> void:
 	pass
@@ -83,7 +83,7 @@ func set_cell(world_pos: Vector3, item: Item) -> bool:
 	grid[cell.x][cell.y] = item
 	_update_cube(cell.x, cell.y)
 	print_grid()
-	grid_changed.emit(grid)   #May want to move? Not sure where best to place
+	grid_changed.emit(grid)
 	return true
 
 
@@ -211,3 +211,7 @@ func rotate_item(cell: Vector2i) -> bool:
 		object.rotation_degrees.y = -(item.direction - Item.SOUTH) * 90.0
 	grid_changed.emit(grid)
 	return true
+
+
+func _on_objective_manager_request_update() -> void:
+	grid_changed.emit(grid)

@@ -1,4 +1,5 @@
 # Draws the game interface above the 3D room.
+class_name GameUI
 extends CanvasLayer
 
 # ================== LUCIE'S CHANGE ==========================
@@ -117,7 +118,7 @@ const CATEGORY_KEYWORDS = {
 # ===========================================================
 
 # Helper function to identify item category
-func get_category(file_name: String) -> String:
+static func get_category(file_name: String) -> String:
 	var normalized = file_name.to_lower()
 	normalized = normalized.replace("-", "")
 	normalized = normalized.replace("_", "")
@@ -195,7 +196,7 @@ func create_catalog() -> void:
 		var price = CATEGORY_PRICES.get(category, 50)
 		
 		# create furniture object
-		var furniture = Item.new(item_name, price, "NEW", "", next_id, model)
+		var furniture = Item.new(item_name, price, "NEW", "", next_id, model, item_type.name)
 		furniture.thumbnail = thumbnail
 		# append item to category
 		item_type.add_variant(furniture)

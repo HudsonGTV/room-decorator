@@ -87,6 +87,9 @@ static func Sum(a:Array, parameter:Callable, fn:Callable) -> int:
 
 static func Is_Equal(fn:Callable, c:int) -> bool:
 	return fn.call() == c
+
+static func String_Equal(fn:Callable, s:String) -> bool:
+	return fn.call() == s
 	
 static func Greater_than(fn:Callable, c:int) -> bool:
 	return fn.call()>c
@@ -110,9 +113,10 @@ static func Is_color(a : Dictionary, color : String) -> bool:
 	return a.get("item").color==color
 
 static func Is_ID(a: Dictionary, id: int) -> bool:
-	var v =  a.get("item").id==id
-	print(v)
-	return v
+	return a.get("item").id==id
+	
+static func Is_Type(a: Dictionary, t: String) -> bool:
+	return t == a.get("item").item_type
 
 static func any(a) -> bool:
 	return true #in case anything works
