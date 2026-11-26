@@ -1,6 +1,14 @@
 [gd_scene format=3 uid="uid://wc72j5da1ahr"]
 
 [ext_resource type="Script" uid="uid://1oi1ofbe7sli" path="res://ObjectiveCode/objective_manager.gd" id="1_0ju3l"]
+[ext_resource type="Theme" uid="uid://dxu60n5wcgkhu" path="res://UTDTHEME.tres" id="2_hyyfl"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3qsry"]
+bg_color = Color(0.6509804, 0.80784315, 0.5686275, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [node name="ObjectiveManager" type="Control" unique_id=924455408]
 layout_mode = 3
@@ -20,3 +28,18 @@ anchor_bottom = 0.5
 offset_right = 279.0
 offset_bottom = 75.0
 grow_vertical = 2
+
+[node name="Remaining Time" type="PanelContainer" parent="Objectives" unique_id=344668521]
+layout_mode = 2
+theme = ExtResource("2_hyyfl")
+theme_override_styles/panel = SubResource("StyleBoxFlat_3qsry")
+
+[node name="Label" type="Label" parent="Objectives/Remaining Time" unique_id=1383615944]
+layout_mode = 2
+size_flags_horizontal = 4
+theme = ExtResource("2_hyyfl")
+text = "2:00"
+
+[node name="Timer" type="Timer" parent="." unique_id=1699606103]
+wait_time = 60.0
+one_shot = true

@@ -3,9 +3,13 @@ extends Control
 @onready var objectives : VBoxContainer = $Objectives
 
 var obj_display = preload("res://ObjectiveCode/objective_display.tscn")
+var jumpscare_scene = preload("res://jumpscare.tscn")
 signal request_update
+signal defeated
+signal won
 func _ready():
-	get_tree().create_timer(30).timeout.connect(defeat)
+	$Timer.start()
+	$Timer.timeout.connect(defeat)
 	var r = Requirement
 	create_objective("Lighting must cost more than 120 Comet Cash", 
 		func fn(grid):
@@ -36,6 +40,7 @@ func _ready():
 					)
 			)
 	)
+	
 	request_update.emit()
 	
 	
@@ -58,9 +63,11 @@ func update_objectives(grid:Array) -> void:
 		victory()
 			
 func victory() -> void:
-	print("YOU WIN!!!")
-	pass #replace with wherever the actual victory function ends up being
+	$Timer.stop()
+	won.emit()
 
 func defeat() -> void:
-	print("YOU LOSE")
-	pass
+	defeated.emit()
+	
+func _process(delta: float) -> void:
+	$"Objectives/Remaining Time/Label".text = str(int($Timer.time_left/60)) + ":" + str(int($Timer.time_left)%60)

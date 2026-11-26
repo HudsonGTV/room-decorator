@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://uu8maoj2esg6"]
 
+[ext_resource type="Script" uid="uid://u3y8qn2xpsek" path="res://World.gd" id="1_2bj0j"]
 [ext_resource type="Script" uid="uid://0n6yddii402f" path="res://item_placer.gd" id="1_bmn5f"]
 [ext_resource type="Script" uid="uid://by7q2gjpy0alk" path="res://grid_manager.gd" id="2_nrdml"]
 [ext_resource type="PackedScene" uid="uid://wc72j5da1ahr" path="res://ObjectiveCode/objective_manager.tscn" id="3_x6soy"]
@@ -35,6 +36,7 @@ ambient_light_color = Color(0.98039216, 0.9764706, 0.9647059, 1)
 ambient_light_energy = 0.7
 
 [node name="temp_scene" type="Node3D" unique_id=1421648729]
+script = ExtResource("1_2bj0j")
 
 [node name="Floor" type="MeshInstance3D" parent="." unique_id=729304575]
 material_override = SubResource("StandardMaterial3D_y8db2")
@@ -70,8 +72,8 @@ mesh = SubResource("BoxMesh_y8db2")
 
 [node name="GameUI" type="CanvasLayer" parent="." unique_id=281494728 node_paths=PackedStringArray("placer")]
 script = ExtResource("4_dw8g6")
-use_simple_challenge = null
 placer = NodePath("../Camera3D")
+use_simple_challenge = null
 
 [node name="ShopLayer" type="CanvasLayer" parent="." unique_id=1629838020]
 
@@ -81,4 +83,6 @@ placer = NodePath("../Camera3D")
 environment = SubResource("Environment_y8db2")
 
 [connection signal="grid_changed" from="Floor" to="ObjectiveManager" method="update_objectives"]
+[connection signal="defeated" from="ObjectiveManager" to="." method="defeated"]
 [connection signal="request_update" from="ObjectiveManager" to="Floor" method="_on_objective_manager_request_update"]
+[connection signal="won" from="ObjectiveManager" to="." method="won"]

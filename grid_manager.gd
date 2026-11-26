@@ -130,6 +130,7 @@ func print_grid():
 
 # create / update / remove the cube for one cell so it matches `grid`
 # DISPLAYS OR REMOVES ACTUAL 3D MODEL
+#const model_scale_mult : int = 2
 func _update_cube(x: int, z: int) -> void:
 	var item = grid[x][z]
 	var old_obj: Node3D = cubes[x][z]
@@ -146,7 +147,9 @@ func _update_cube(x: int, z: int) -> void:
 	# create updated obj
 	var object = Node3D.new()
 	if item.model != null:
-		object.add_child(item.model.instantiate())
+		var model = item.model.instantiate()
+		#model.scale *= model_scale_mult
+		object.add_child(model)
 	else:
 		var mesh = MeshInstance3D.new()
 		mesh.mesh = _cube_mesh
