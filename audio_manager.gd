@@ -11,8 +11,8 @@ const GAMEPLAY_VOLUME_DB := -20.0
 const MENU_SFX_VOLUME_DB := -4.0
 const UI_BUTTON_SFX_VOLUME_DB := 0.0
 const CHECK_SFX_VOLUME_DB := 0.0
-const ROTATE_SFX_VOLUME_DB := 0.0
-const TRASH_SFX_VOLUME_DB := 0.0
+const ROTATE_SFX_VOLUME_DB := -4.0
+const TRASH_SFX_VOLUME_DB := -4.0
 
 var _background_player: AudioStreamPlayer
 var _gameplay_player: AudioStreamPlayer

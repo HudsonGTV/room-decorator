@@ -494,11 +494,12 @@ func move_item(from_cell: Vector2i, to_origin: Vector2i, selected_item: Item = n
 		if move_to_tabletop:
 			tabletop_items[to_origin.x][to_origin.y] = item
 			tabletop_objects[to_origin.x][to_origin.y] = placed_object
-			if is_instance_valid(placed_object): placed_object.position.y = tabletop_heights[to_origin.x][to_origin.y] + item.floor_contact_offset
 		else:
 			grid[to_origin.x][to_origin.y] = item
 			cubes[to_origin.x][to_origin.y] = placed_object
-			if is_instance_valid(placed_object): placed_object.position.y = item.floor_contact_offset
+		if is_instance_valid(placed_object):
+			placed_object.position = get_footprint_center(to_origin, item)
+			placed_object.position.y += item.floor_contact_offset + (tabletop_heights[to_origin.x][to_origin.y] if move_to_tabletop else 0.0)
 		grid_changed.emit(grid)
 		return true
 	var old_origin := item.grid_origin
@@ -532,23 +533,45 @@ func rotate_item(cell: Vector2i, selected_item: Item = null) -> bool:
 	var old_direction: int = item.direction
 	item.direction = (item.direction + 1) % 4
 	var new_footprint := item.get_rotated_footprint()
+	var raw_origin := old_center - (Vector2(new_footprint) - Vector2.ONE) * 0.5
+	var use_floor: bool = (item.direction % 2 == 1)
 	var new_origin := Vector2i(
-		roundi(old_center.x - (new_footprint.x - 1) * 0.5),
-		roundi(old_center.y - (new_footprint.y - 1) * 0.5)
+		floori(raw_origin.x) if use_floor else ceili(raw_origin.x),
+		floori(raw_origin.y) if use_floor else ceili(raw_origin.y)
 	)
 	if not can_place_item_at(new_origin, item, item):
-		item.direction = old_direction
-		return false
-	var object: Node3D = rug_objects[old_origin.x][old_origin.y] if _is_rug(item) else cubes[old_origin.x][old_origin.y]
+		var alt_origin := Vector2i(
+			ceili(raw_origin.x) if use_floor else floori(raw_origin.x),
+			ceili(raw_origin.y) if use_floor else floori(raw_origin.y)
+		)
+		if alt_origin != new_origin and can_place_item_at(alt_origin, item, item):
+			new_origin = alt_origin
+		else:
+			item.direction = old_direction
+			return false
+	var object: Node3D
+	if _is_rug(item):
+		object = rug_objects[old_origin.x][old_origin.y]
+		rug_objects[old_origin.x][old_origin.y] = null
+	elif item.on_tabletop:
+		object = tabletop_objects[old_origin.x][old_origin.y]
+		tabletop_objects[old_origin.x][old_origin.y] = null
+	else:
+		object = cubes[old_origin.x][old_origin.y]
 	_clear_item_cells(item)
-	if _is_rug(item): rug_objects[old_origin.x][old_origin.y] = null
 	item.grid_origin = new_origin
 	_write_footprint(new_origin, item)
 	if is_instance_valid(object):
 		object.rotation_degrees.y = -(item.direction - Item.SOUTH) * 90.0
 		object.position = get_footprint_center(new_origin, item)
-		if _is_rug(item): rug_objects[new_origin.x][new_origin.y] = object
-		else: cubes[new_origin.x][new_origin.y] = object
+		object.position.y += item.floor_contact_offset
+		if _is_rug(item):
+			rug_objects[new_origin.x][new_origin.y] = object
+		elif item.on_tabletop:
+			object.position.y += tabletop_heights[new_origin.x][new_origin.y]
+			tabletop_objects[new_origin.x][new_origin.y] = object
+		else:
+			cubes[new_origin.x][new_origin.y] = object
 	grid_changed.emit(grid)
 	return true
 
