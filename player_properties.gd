@@ -2,7 +2,7 @@ extends Node
 class_name PlayerProperties
 
 # FOR DEBUGGING PURPOSES
-const DEBUG_SWITCH: bool = true
+const DEBUG_SWITCH: bool = false
 
 const STARTING_BALANCE: float = 1000.0
 static var balance: float = STARTING_BALANCE
@@ -11,25 +11,45 @@ static var free_build_mode: bool = false
 # added dictionary to store furniture ids and qty
 static var inventory: Dictionary = {}
 
+static func has_unlimited_inventory() -> bool:
+	return DEBUG_SWITCH or not free_build_mode
+
 static func reset_balance() -> void:
 	balance = STARTING_BALANCE
-	
-static func get_quantity(item_id: int) -> int:
-	# -------DEBUG----------------
-	if DEBUG_SWITCH or free_build_mode: return 99
-	#-----------------------------
-	
-	return inventory.get(item_id, 0)
-	# restart the game clears the inventory to avoid
-	# player getting all their money back while keeping furnitures
-	# when they reset the game
+
+static func reset_inventory() -> void:
 	inventory.clear()
 
-static func purchase_item(item: Item) -> bool:
-	if free_build_mode:
+static func reset_state() -> void:
+	reset_balance()
+	reset_inventory()
+	
+static func get_quantity(item_id: int) -> int:
+	if has_unlimited_inventory():
+		return 99
+	return inventory.get(item_id, 0)
+
+static func consume_item(item_id: int) -> bool:
+	if has_unlimited_inventory():
 		return true
+	var qty: int = inventory.get(item_id, 0)
+	if qty <= 0:
+		return false
+	if qty == 1:
+		inventory.erase(item_id)
+	else:
+		inventory[item_id] = qty - 1
+	return true
+
+static func return_item(item_id: int, amount: int = 1) -> void:
+	if has_unlimited_inventory() or amount <= 0:
+		return
+	inventory[item_id] = inventory.get(item_id, 0) + amount
+
+static func purchase_item(item: Item) -> bool:
 	if item == null or item.price > balance:
 		return false
 	balance -= item.price
-	inventory[item.id] = get_quantity(item.id) + 1
+	if not has_unlimited_inventory():
+		inventory[item.id] = inventory.get(item.id, 0) + 1
 	return true

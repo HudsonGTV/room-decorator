@@ -183,6 +183,7 @@ func _show_line() -> void:
 		_continue_button.disabled = false
 
 func _advance() -> void:
+	AudioManager.play_ui_button_sfx()
 	if _typing:
 		_dialogue.visible_characters = -1
 		_revealed = _dialogue.get_total_character_count()

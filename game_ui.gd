@@ -43,6 +43,7 @@ const SAGE = Color("#A6CE91")
 const TEAL = Color("#76C8C4")
 const ROSE = Color("#E6A0AA")
 const INK = Color("#634039")
+const HOME_SCENE := "res://title_screen.tscn"
 
 # ============ CHANGE THIS ===================
 # TEMPORARY, TURN ON AFTER INTEGREATING ObjectiveManager.
@@ -250,17 +251,15 @@ func select_type(index: int) -> void:
 		# display item quantity underneath item thumbnail
 		var quantity = PlayerProperties.get_quantity(item.id)
 		
-		# --------- Debug is ON--------------
-		if PlayerProperties.DEBUG_SWITCH:
+		if PlayerProperties.has_unlimited_inventory():
 			button.text = "Available"
-		# ------------------------------
-		
+			button.disabled = false
 		elif quantity > 0:
 			button.text = "x%d" % quantity
+			button.disabled = false
 		else:
 			button.text = "Not available"
-
-		button.disabled = quantity == 0
+			button.disabled = true
 		
 		button.tooltip_text = item.name
 		
@@ -282,6 +281,9 @@ func purchase_item(item: Item) -> bool:
 	return true
 
 func preview_item(item: Item) -> void:
+	if not PlayerProperties.has_unlimited_inventory() and PlayerProperties.get_quantity(item.id) <= 0:
+		update_message("Purchase this furniture in the Shop first!")
+		return
 	AudioManager.play_ui_button_sfx()
 	placer.choose_item(item)
 	status_label.text = "Selected: " + item.name
@@ -307,7 +309,7 @@ func create_ui() -> void:
 	root.add_child(top)
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 18
-	top.offset_right = -142
+	top.offset_right = -270 if PlayerProperties.free_build_mode else -18
 	top.offset_top = 10
 	top.offset_bottom = 62
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -323,8 +325,8 @@ func create_ui() -> void:
 		timer_label = make_label("Time: 120s", 20)
 		top.add_child(timer_label)
 
-	# Comet Cash is only part of free decorating; level mode has its own progression.
-	if bool(get_tree().get_meta("free_decorate_demo", true)):
+	# Comet Cash and Home button are only part of free decorating; level mode has its own progression.
+	if PlayerProperties.free_build_mode:
 		var cash_panel = PanelContainer.new()
 		cash_panel.add_theme_stylebox_override("panel", make_style(CREAM, 18))
 		cash_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -334,6 +336,22 @@ func create_ui() -> void:
 		balance_label = make_label("", 20)
 		balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cash_panel.add_child(balance_label)
+
+		var home_button = Button.new()
+		home_button.name = "HomeButton"
+		home_button.text = "Home"
+		home_button.focus_mode = Control.FOCUS_NONE
+		root.add_child(home_button)
+		home_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		home_button.offset_left = -132
+		home_button.offset_right = -18
+		home_button.offset_top = 16
+		home_button.offset_bottom = 56
+		style_button(home_button, SAGE)
+		home_button.add_theme_stylebox_override("normal", make_style(SAGE, 20))
+		home_button.add_theme_stylebox_override("hover", make_style(SAGE.lightened(0.10), 20))
+		home_button.add_theme_stylebox_override("pressed", make_style(SAGE.darkened(0.12), 20))
+		home_button.pressed.connect(_go_home)
 
 	# ====================== FURNITURE SELECTION BAR =================
 	# Bottom ivnentory: furniture cards and editing buttons.
@@ -521,6 +539,12 @@ func update_balance() -> void:
 # UPDATE STATUS: show placement, deletion and error messages.
 func update_message(message: String) -> void:
 	status_label.text = message
+
+# Return to the title screen from free decorating mode.
+func _go_home() -> void:
+	AudioManager.play_menu_sfx()
+	get_tree().paused = false
+	get_tree().change_scene_to_file(HOME_SCENE)
 
 # START CHALLENGE: clear the room, restore money and restart the timer.
 func start_game() -> void:

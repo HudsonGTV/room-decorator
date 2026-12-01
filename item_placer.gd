@@ -44,6 +44,9 @@ func choose_item(item: Item) -> void:
 	# ensure user can edit
 	if not input_enabled:
 		return
+	if item == null or (not PlayerProperties.has_unlimited_inventory() and PlayerProperties.get_quantity(item.id) <= 0):
+		show_message("Purchase this furniture first!")
+		return
 	
 	# choose item --> ready to place!
 	selected_item = item.duplicate() as Item
@@ -159,7 +162,7 @@ func _update_wall_preview(mouse_position: Vector2, item: Item, origin_override: 
 	selection_marker.show()
 
 func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
-	if PlayerProperties.get_quantity(item.id) <= 0:
+	if not PlayerProperties.has_unlimited_inventory() and PlayerProperties.get_quantity(item.id) <= 0:
 		show_message("Purchase this furniture first!")
 		return
 	var placed := item.duplicate() as Item
@@ -167,7 +170,7 @@ func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
 		_log_room_edit("PLACE_WALL_FAILED", "item=%s | requested %s" % [placed.name, _wall_location_description(placed, side, origin)])
 		show_message("That wall position is occupied or outside the wall.")
 		return
-	if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[item.id] -= 1
+	PlayerProperties.consume_item(item.id)
 	selected_item = null
 	selected_wall_item = placed
 	selection_changed.emit(placed)
@@ -184,7 +187,7 @@ func remove_wall_at(mouse_position: Vector2) -> void:
 	var removed_location := _wall_location_description(removed, hit.side, removed.wall_origin)
 	grid_manager.unset_wall_item(removed)
 	selected_wall_item = null
-	if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[removed.id] = PlayerProperties.inventory.get(removed.id, 0) + 1
+	PlayerProperties.return_item(removed.id)
 	selection_changed.emit(null)
 	state_changed.emit()
 	_log_room_edit("DELETE_WALL", "item=%s | %s" % [removed.name, removed_location])
@@ -259,7 +262,7 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 	if grid_location == null:
 		return
 	
-	if PlayerProperties.get_quantity(item.id) <= 0:
+	if not PlayerProperties.has_unlimited_inventory() and PlayerProperties.get_quantity(item.id) <= 0:
 		show_message("Purchase this furniture first!")
 		return
 		
@@ -273,10 +276,7 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 	
 	_log_room_edit("PLACE_FLOOR", "item=%s | %s" % [placed_item.name, _floor_location_description(placed_item, placed_item.grid_origin)])
 	
-	# Executes this if debug mode is off
-	if not PlayerProperties.DEBUG_SWITCH:
-		# decrease number of specific item in player's inventory after placement
-		PlayerProperties.inventory[item.id] -= 1
+	PlayerProperties.consume_item(item.id)
 	
 	# deselect item after placement
 	selected_cell = placed_item.grid_origin
@@ -403,9 +403,7 @@ func remove_at(location: Vector3, selected_placed_item: Item = null) -> bool:
 		return false
 	# increase item quantity (add item back to player's inventory) 
 	# after removal
-	if not PlayerProperties.DEBUG_SWITCH:
-		var quantity = PlayerProperties.inventory.get(removed.id, 0)
-		PlayerProperties.inventory[removed.id] = quantity + 1
+	PlayerProperties.return_item(removed.id)
 		
 	if removed_anchor == selected_cell or removed == placed_selection:
 		clear_selection()
@@ -423,7 +421,7 @@ func delete_selected() -> void:
 		var wall_item := dragged_wall_item if dragged_wall_item != null else selected_wall_item
 		var wall_location := _wall_location_description(wall_item, wall_item.wall_side, wall_item.wall_origin)
 		grid_manager.unset_wall_item(wall_item)
-		if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[wall_item.id] = PlayerProperties.inventory.get(wall_item.id, 0) + 1
+		PlayerProperties.return_item(wall_item.id)
 		dragged_wall_item = null
 		selected_wall_item = null
 		clear_selection()
@@ -516,7 +514,7 @@ func reset_room() -> void:
 		return
 	selected_item = null
 	clear_selection()
-	PlayerProperties.reset_balance()
+	PlayerProperties.reset_state()
 	var restored_level_defaults := false
 	var scene := get_tree().current_scene
 	if not PlayerProperties.free_build_mode and scene != null and scene.has_method("reset_room_to_default"):

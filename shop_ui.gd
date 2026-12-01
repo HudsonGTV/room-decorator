@@ -182,8 +182,8 @@ func create_shop():
 	open_button = make_button("Shop")
 	add_child(open_button)
 	open_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	open_button.offset_left = -132
-	open_button.offset_right = -18
+	open_button.offset_left = -258
+	open_button.offset_right = -144
 	open_button.offset_top = 16
 	open_button.offset_bottom = 56
 	open_button.focus_mode = Control.FOCUS_NONE
@@ -306,8 +306,10 @@ func create_item_card(item: Dictionary) -> Button:
 		thumbnail.texture = item["thumbnail"]
 	content.add_child(thumbnail)
 	
-	# Price of the item
-	var price := make_label("Price: $" + format_price(float(item["price"])), 14)
+	# Price and owned count of the item
+	var furniture_item: Item = item.get("item") as Item
+	var owned := PlayerProperties.get_quantity(furniture_item.id) if is_instance_valid(furniture_item) else 0
+	var price := make_label("$%s  •  Owned: %d" % [format_price(float(item["price"])), owned], 13)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(price)
@@ -337,8 +339,9 @@ func on_item_clicked(item: Dictionary) -> void:
 	pending_item = item["item"]
 	if not is_instance_valid(pending_item):
 		return
+	var owned: int = PlayerProperties.get_quantity(pending_item.id)
 	var remaining: float = float(PlayerProperties.balance) - pending_item.price
-	purchase_dialog.dialog_text = "%s\nPrice: $%s\nRemaining Comet Cash: $%s" % [pending_item.name, format_price(pending_item.price), format_price(remaining)]
+	purchase_dialog.dialog_text = "%s\nPrice: $%s\nOwned: %d\nRemaining Comet Cash: $%s" % [pending_item.name, format_price(pending_item.price), owned, format_price(remaining)]
 	
 	# Player is broke and can't afford another furniture 
 	if remaining < 0:

@@ -3,11 +3,14 @@ var jumpscare_scene = preload("res://jumpscare.tscn")
 var level = 1
 @export var free_decorate_demo: bool = true
 
-func _ready():
+func _enter_tree() -> void:
 	free_decorate_demo = bool(get_tree().get_meta("free_decorate_demo", free_decorate_demo))
 	if get_tree().has_meta("free_decorate_demo"):
 		get_tree().remove_meta("free_decorate_demo")
 	PlayerProperties.free_build_mode = free_decorate_demo
+	PlayerProperties.reset_state()
+
+func _ready():
 	AudioManager.set_gameplay_mode(not free_decorate_demo)
 	if free_decorate_demo:
 		$Floor.initialize_grid()
