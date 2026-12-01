@@ -1,12 +1,12 @@
 extends MeshInstance3D
 class_name GridManager
-
+ 
 # grid config
 # The floor is 16 m square, so 2 m cells keep the 8 x 8 grid aligned with it
 # against the real dimensions of the imported furniture models.
 const GRID_SIZE = 8
 const CELL_SIZE = 2.0
-
+ 
 var grid: Array = []
 var cubes: Array = []
 var rug_underlay: Array = []
@@ -23,13 +23,29 @@ const WALL_BACK_YAW := 90.0 # Right/back wall: turn 90 degrees left from its bas
 const WALL_WEST_YAW := 360.0 # Add 180 degrees to the previous left-wall orientation.
 var wall_grid: Array = []
 var wall_objects: Array = []
-
+ 
+# ---------------- WALLPAPER ----------------
+# The room's wall meshes are siblings of the Floor node in the world scene.
+# Both visible walls (and their thick bases) get the same override material.
+const WALL_NODE_NAMES := ["Rightwall", "LeftWall", "RWBase", "LWBase"]
+const FALLBACK_WALL_COLOR := Color("#EBC9C4")
+var wall_color: Color = FALLBACK_WALL_COLOR
+var wall_color_is_default: bool = true
+var _wall_meshes: Array[MeshInstance3D] = []
+var _wall_default_overrides: Dictionary = {}	# MeshInstance3D -> original material_override
+var _wall_default_color: Color = FALLBACK_WALL_COLOR
+var _wall_material: StandardMaterial3D
+var _walls_collected: bool = false
+ 
+# Brightness of every lighting item's glow (its reach and color come from the Item).
+const LIGHT_ENERGY := 2.5
+ 
 # shared resources so every cube doesn't allocate its own mesh
 var _cube_mesh: BoxMesh
-
+ 
 #signal for Objective Manager to recheck which objectives have been satisfied
 signal grid_changed(Array)
-
+ 
 # setup
 func _ready() -> void:
 	_cube_mesh = BoxMesh.new()
@@ -39,14 +55,17 @@ func _ready() -> void:
 # update the grids
 func _process(delta: float) -> void:
 	pass
-
+ 
 # CLEARS ROOM
 func reset_grid() -> void:
 	initialize_grid()
 	grid_changed.emit(grid)
-
+ 
 # set grid to GRID_SIZE x GRID_SIZE filled with null
 func initialize_grid() -> void:
+	# A fresh room also means the original wall color (wallpaper is part of the
+	# room, and Reset Room refunds purchases, so it must not outlive them).
+	reset_wall_color()
 	for side in wall_objects:
 		for row in side:
 			for object in row:
@@ -104,7 +123,54 @@ func initialize_grid() -> void:
 		tabletop_items.append(tabletop_row)
 		tabletop_objects.append(object_row.duplicate())
 		tabletop_heights.append(height_row)
-
+ 
+# Finds the wall meshes once and remembers their original materials so the
+# default look can be restored later.
+func _collect_walls() -> void:
+	if _walls_collected:
+		return
+	var room := get_parent()
+	if room == null:
+		return
+	_walls_collected = true
+	for wall_name in WALL_NODE_NAMES:
+		var wall := room.get_node_or_null(wall_name) as MeshInstance3D
+		if wall == null:
+			continue
+		_wall_meshes.append(wall)
+		_wall_default_overrides[wall] = wall.material_override
+		if wall_name == "Rightwall" and wall.material_override is StandardMaterial3D:
+			_wall_default_color = (wall.material_override as StandardMaterial3D).albedo_color
+	wall_color = _wall_default_color
+ 
+# Paint every wall with a solid color.
+func set_wall_color(color: Color) -> void:
+	_collect_walls()
+	if _wall_material == null:
+		_wall_material = StandardMaterial3D.new()
+	_wall_material.albedo_color = color
+	for wall in _wall_meshes:
+		wall.material_override = _wall_material
+	wall_color = color
+	wall_color_is_default = false
+ 
+# Put the walls back to their original look.
+func reset_wall_color() -> void:
+	_collect_walls()
+	for wall in _wall_meshes:
+		wall.material_override = _wall_default_overrides.get(wall)
+	wall_color = _wall_default_color
+	wall_color_is_default = true
+ 
+func get_default_wall_color() -> Color:
+	_collect_walls()
+	return _wall_default_color
+ 
+# Hex string of the current wallpaper, or "" while the original walls are showing.
+# Used by the save file and by the build menu to highlight the applied swatch.
+func get_wall_color_html() -> String:
+	return "" if wall_color_is_default else wall_color.to_html(false)
+ 
 # Helper fxn: ensure position isn't outside grid
 func is_valid_cell(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.x < GRID_SIZE and cell.y >= 0 and cell.y < GRID_SIZE
@@ -116,7 +182,7 @@ func worldcoords_to_grid(world_coords: Vector3) -> Vector2i:
 		floori(world_coords.x / CELL_SIZE + offset),
 		floori(-world_coords.z / CELL_SIZE + offset)
 	)
-
+ 
 # Helper fxn: grid --> world
 # Changed y = 0 since the location of the assets are on their bottom face, 
 # not their center like the cubes
@@ -126,7 +192,7 @@ func grid_to_worldcoords(cell: Vector2i) -> Vector3:
 		(cell.x + 0.5 - offset) * CELL_SIZE, 0.0,
 		-(cell.y + 0.5 - offset) * CELL_SIZE
 	)
-
+ 
 # set individual cell with itemID
 # Place a furniture item
 func set_cell(world_pos: Vector3, item: Item) -> bool:
@@ -140,7 +206,7 @@ func set_cell(world_pos: Vector3, item: Item) -> bool:
 	_render_item(item)
 	grid_changed.emit(grid)
 	return true
-
+ 
 func can_place_item_at(origin: Vector2i, item: Item, ignore_item: Item = null) -> bool:
 	if item == null:
 		return false
@@ -162,15 +228,15 @@ func can_place_item_at(origin: Vector2i, item: Item, ignore_item: Item = null) -
 			if occupant != null and occupant != ignore_item:
 				return false
 	return true
-
+ 
 func _is_rug(item: Item) -> bool:
 	if item == null:
 		return false
 	return item.item_type.to_lower() == "carpet" or item.name.to_lower().contains("carpet") or item.name.to_lower().contains("rug")
-
+ 
 func _is_table(item: Item) -> bool:
 	return item != null and item.item_type.to_lower() == "table"
-
+ 
 func get_footprint_center(origin: Vector2i, item: Item) -> Vector3:
 	var footprint := item.get_rotated_footprint()
 	var center_cell := Vector2(origin) + (Vector2(footprint) - Vector2.ONE) * 0.5
@@ -180,7 +246,7 @@ func get_footprint_center(origin: Vector2i, item: Item) -> Vector3:
 		0.0,
 		-(center_cell.y + 0.5 - offset) * CELL_SIZE
 	)
-
+ 
 func _write_footprint(origin: Vector2i, item: Item) -> void:
 	if _is_rug(item):
 		var rug_footprint := item.get_rotated_footprint()
@@ -199,7 +265,7 @@ func _write_footprint(origin: Vector2i, item: Item) -> void:
 				rug_underlay[cell.x][cell.y] = occupant
 			grid[cell.x][cell.y] = item
 	cubes[origin.x][origin.y] = null
-
+ 
 func _clear_item_cells(item: Item) -> void:
 	if _is_rug(item):
 		for x in range(GRID_SIZE):
@@ -228,7 +294,7 @@ func _clear_item_cells(item: Item) -> void:
 					grid[x][z] = null
 				if tabletop_item == null:
 					cubes[x][z] = null
-
+ 
 func _render_item(item: Item) -> Node3D:
 	if item.id == -1:
 		return null
@@ -238,6 +304,7 @@ func _render_item(item: Item) -> Node3D:
 	var mounted_depth := 0.05
 	var mounted_height := 0.0
 	var rendered_surface_height := 0.8
+	var model_top := 0.8	# height of the rendered model; where a lamp's light sits
 	if item.model != null:
 		model = item.model.instantiate()
 		_collect_model_bounds(model, Transform3D.IDENTITY, model_points)
@@ -276,6 +343,7 @@ func _render_item(item: Item) -> Node3D:
 					# The model holder shifts its lowest point to y=0, so the
 					# tabletop height is the full scaled model height.
 					rendered_surface_height = maxf(0.05, bounds.size.y * holder_scale.y + item.floor_contact_offset)
+				model_top = bounds.size.y * holder_scale.y
 				var model_holder := Node3D.new()
 				model_holder.scale = holder_scale
 				model_holder.position = Vector3(-(bounds.position.x + bounds.size.x * 0.5) * holder_scale.x, -bounds.position.y * holder_scale.y, -(bounds.position.z + bounds.size.z * 0.5) * holder_scale.z)
@@ -291,6 +359,9 @@ func _render_item(item: Item) -> Node3D:
 		material.albedo_color = _color_for_item(item)
 		mesh.material_override = material
 		object.add_child(mesh)
+	# Lighting items carry their own light, so it moves, rotates and is freed with the item.
+	if item.is_light():
+		object.add_child(_make_item_light(item, model_top))
 	add_child(object)
 	if item.placement_type == "wall":
 		var horizontal := (item.wall_origin.x + (item.wall_footprint.x - 1) * 0.5 + 0.5 - WALL_GRID_WIDTH / 2.0) * WALL_CELL_SIZE
@@ -322,6 +393,18 @@ func _render_item(item: Item) -> Node3D:
 				for z in range(footprint.y):
 					tabletop_heights[item.grid_origin.x + x][item.grid_origin.y + z] = rendered_surface_height
 	return object
+# A soft point light near the top of the lamp, using the item's radius and color.
+# Shadows are off on purpose: the light sits inside the lamp's own shade and would
+# otherwise be blocked by it.
+func _make_item_light(item: Item, model_height: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.name = "ItemLight"
+	light.omni_range = item.light_radius
+	light.light_color = item.light_color
+	light.light_energy = LIGHT_ENERGY
+	light.position = Vector3(0.0, model_height * 0.85, 0.0)
+	return light
+ 
 func _collect_model_bounds(node: Node3D, parent_transform: Transform3D, points: Array[Vector3]) -> void:
 	var node_transform := parent_transform * node.transform
 	if node is MeshInstance3D:
@@ -333,7 +416,7 @@ func _collect_model_bounds(node: Node3D, parent_transform: Transform3D, points: 
 	for child in node.get_children():
 		if child is Node3D:
 			_collect_model_bounds(child, node_transform, points)
-
+ 
 func _remove_rendered_item(item: Item) -> void:
 	if item.placement_type == "wall":
 		if item.wall_side >= 0 and item.wall_side < wall_objects.size() and item.wall_origin.x >= 0 and item.wall_origin.x < WALL_GRID_WIDTH and item.wall_origin.y >= 0 and item.wall_origin.y < WALL_HEIGHT_CELLS:
@@ -356,7 +439,7 @@ func _remove_rendered_item(item: Item) -> void:
 		var object: Node3D = cubes[origin.x][origin.y]
 		if is_instance_valid(object):
 			object.queue_free()
-
+ 
 func unset_cell(world_pos: Vector3, selected_item: Item = null) -> Item:
 	var cell := worldcoords_to_grid(world_pos)
 	if not is_valid_cell(cell):
@@ -371,12 +454,12 @@ func unset_cell(world_pos: Vector3, selected_item: Item = null) -> Item:
 	removed.grid_origin = Vector2i(-1, -1)
 	grid_changed.emit(grid)
 	return removed
-
+ 
 func is_valid_wall_origin(origin: Vector2i, item: Item) -> bool:
 	if item == null: return false
 	var size := item.wall_footprint
 	return origin.x >= 0 and origin.y >= 0 and origin.x + size.x <= WALL_GRID_WIDTH and origin.y + size.y <= WALL_HEIGHT_CELLS
-
+ 
 func can_place_wall_item(side: int, origin: Vector2i, item: Item, ignore_item: Item = null) -> bool:
 	if side < 0 or side >= wall_grid.size() or item == null or item.placement_type != "wall" or not is_valid_wall_origin(origin, item): return false
 	for x in range(item.wall_footprint.x):
@@ -384,7 +467,7 @@ func can_place_wall_item(side: int, origin: Vector2i, item: Item, ignore_item: I
 			var occupant: Item = wall_grid[side][origin.x + x][origin.y + y]
 			if occupant != null and occupant != ignore_item: return false
 	return true
-
+ 
 func set_wall_item(side: int, origin: Vector2i, item: Item) -> bool:
 	if not can_place_wall_item(side, origin, item): return false
 	item.wall_side = side
@@ -394,11 +477,11 @@ func set_wall_item(side: int, origin: Vector2i, item: Item) -> bool:
 	_render_item(item)
 	grid_changed.emit(grid)
 	return true
-
+ 
 func get_wall_item(side: int, cell: Vector2i) -> Item:
 	if side < 0 or side >= wall_grid.size() or cell.x < 0 or cell.x >= WALL_GRID_WIDTH or cell.y < 0 or cell.y >= WALL_HEIGHT_CELLS: return null
 	return wall_grid[side][cell.x][cell.y]
-
+ 
 func move_wall_item(item: Item, side: int, origin: Vector2i) -> bool:
 	if item == null or item.placement_type != "wall" or not can_place_wall_item(side, origin, item, item): return false
 	var old_side := item.wall_side
@@ -415,7 +498,7 @@ func move_wall_item(item: Item, side: int, origin: Vector2i) -> bool:
 	_render_item(item)
 	grid_changed.emit(grid)
 	return true
-
+ 
 func unset_wall_item(item: Item) -> Item:
 	if item == null or item.placement_type != "wall": return null
 	_remove_rendered_item(item)
@@ -425,7 +508,7 @@ func unset_wall_item(item: Item) -> Item:
 	item.wall_origin = Vector2i(-1, -1)
 	grid_changed.emit(grid)
 	return item
-
+ 
 func get_cell(world_pos: Vector3, select_rug: bool = false) -> Item:
 	var cell := worldcoords_to_grid(world_pos)
 	if not is_valid_cell(cell):
@@ -434,26 +517,26 @@ func get_cell(world_pos: Vector3, select_rug: bool = false) -> Item:
 	if tabletop_items[cell.x][cell.y] != null: return tabletop_items[cell.x][cell.y]
 	if grid[cell.x][cell.y] != null: return grid[cell.x][cell.y]
 	return rug_underlay[cell.x][cell.y]
-
+ 
 func get_anchor_cell(cell: Vector2i) -> Vector2i:
 	if not is_valid_cell(cell):
 		return Vector2i(-1, -1)
 	var item: Item = tabletop_items[cell.x][cell.y] if tabletop_items[cell.x][cell.y] != null else grid[cell.x][cell.y]
 	if item == null: item = rug_underlay[cell.x][cell.y]
 	return item.grid_origin if item != null else Vector2i(-1, -1)
-
+ 
 func print_grid() -> void:
 	for row in grid:
 		var line := ""
 		for item in row:
 			line += str(item.id) + " " if item != null else "0 "
 		print(line)
-
+ 
 func _color_for_item(item) -> Color:
 	var hue := fmod(abs(item.id) * 0.61803398875, 1.0)
 	return Color.from_hsv(hue, 0.65, 0.95)
-
-
+ 
+ 
 # MOVE FURNITURE TO AN EMPTY CELL
 func move_item(from_cell: Vector2i, to_origin: Vector2i, selected_item: Item = null) -> bool:
 	if not is_valid_cell(from_cell) or not is_valid_cell(to_origin):
@@ -516,8 +599,8 @@ func move_item(from_cell: Vector2i, to_origin: Vector2i, selected_item: Item = n
 		cubes[to_origin.x][to_origin.y] = object
 	grid_changed.emit(grid)
 	return true
-
-
+ 
+ 
 # ROTATE FURNITURE BY 90 DEGREES
 func rotate_item(cell: Vector2i, selected_item: Item = null) -> bool:
 	if not is_valid_cell(cell):
@@ -574,7 +657,8 @@ func rotate_item(cell: Vector2i, selected_item: Item = null) -> bool:
 			cubes[new_origin.x][new_origin.y] = object
 	grid_changed.emit(grid)
 	return true
-
-
+ 
+ 
 func _on_objective_manager_request_update() -> void:
 	grid_changed.emit(grid)
+ 
