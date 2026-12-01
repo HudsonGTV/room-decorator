@@ -21,12 +21,54 @@ func next_level() -> void:
 	var level_dict = Levels.get_level(level)
 	var funcs = level_dict.get("funcs")
 	var descr = level_dict.get("descriptions")
+	$ObjectiveManager.set_student(level_dict.get("student", ""))
 	$Floor.initialize_grid()
 	$ObjectiveManager.reset_objectives()
 	for i in range(len(funcs)):
 		$ObjectiveManager.create_objective(descr[i], funcs[i])
+	_place_default_items()
 	level = level + 1
 	$ObjectiveManager.start(level_dict.get("time"))
+
+func reset_room_to_default() -> void:
+	$Floor.reset_grid()
+	_place_default_items()
+
+func _place_default_items() -> void:
+	var floor: GridManager = $Floor
+	var defaults: Array[Dictionary] = [
+		{"name": "MurphyBed", "origin": Vector2i(0, 5), "direction": Item.EAST},
+		{"name": "LovelyLoveseat", "origin": Vector2i(1, 2), "direction": Item.SOUTH},
+		{"name": "MediaMarathoner_AllontheWall", "origin": Vector2i(1, 0), "direction": Item.NORTH}
+	]
+	for data in defaults:
+		var item := _make_default_item(data.name)
+		if item == null:
+			continue
+		item.direction = data.direction
+		if not floor.set_cell(floor.grid_to_worldcoords(data.origin), item):
+			push_warning("Could not place default furniture: " + item.name)
+
+	var wall_art := _make_default_item("JustALittlePeek")
+	if wall_art != null and not floor.set_wall_item(GridManager.WALL_BACK, Vector2i(26, 0), wall_art):
+		push_warning("Could not place default wall art")
+
+func _make_default_item(asset_name: String) -> Item:
+	var model := load("res://Assets/dorm_furniture_models/" + asset_name + ".glb") as PackedScene
+	if model == null:
+		push_warning("Missing default furniture model: " + asset_name)
+		return null
+	var item := Item.new(asset_name, 0.0, "NEW", "", 0, model, GameUI.get_category(asset_name))
+	item.footprint_blocks = Item.footprint_for_asset(asset_name)
+	item.visual_height_blocks = Item.visual_height_for_asset(asset_name)
+	item.stretch_width_to_footprint = Item.should_stretch_width(asset_name)
+	item.visual_axis_scale = Item.visual_scale_for_asset(asset_name)
+	item.render_scale_multiplier = Item.render_scale_for_asset(asset_name)
+	item.floor_contact_offset = Item.floor_offset_for_asset(asset_name)
+	item.placement_type = Item.placement_type_for_asset(asset_name)
+	item.wall_footprint = Item.wall_footprint_for_asset(asset_name)
+	item.wall_vertical_alignment = Item.wall_vertical_alignment_for_asset(asset_name)
+	return item
 	
 	
 func defeated() -> void:
@@ -48,9 +90,11 @@ func restart_level() -> void:
 	next_level()
 	
 func won() -> void:
-	if(level - 1 >= Levels.LEVELCOUNT):
-		Fader.update_message("You survived Temoc. For now.")
-		await Fader.fade_to_black(4)
-		Fader.show_home_button(true)
-	else:
-		next_level()
+	Fader.show_finish_button()
+
+func finish_level() -> void:
+	Fader.hide_restart_button()
+	if level - 1 >= Levels.LEVELCOUNT:
+		await Fader.show_winning_screen("You survived Temoc. For now.")
+		return
+	next_level()

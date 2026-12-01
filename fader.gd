@@ -19,6 +19,33 @@ func show_home_button(centered: bool = false) -> void:
 	var center_offset := Vector2.ZERO if centered else Vector2(100, 0)
 	_add_end_button("HomeButton", "HOME", center_offset, _go_home)
 
+func show_finish_button() -> void:
+	_add_end_button("FinishButton", "FINISH", Vector2.ZERO, _finish_current_level)
+	var button: Button = get_node("FinishButton")
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = 0.32
+	button.anchor_bottom = 0.32
+	button.offset_left = -220
+	button.offset_right = -40
+	button.offset_top = -29
+	button.offset_bottom = 29
+
+func show_winning_screen(message: String) -> void:
+	color_rect.modulate.a = 0.0
+	$Label.text = message
+	$Label.visible = false
+	$Label.offset_left = -500
+	$Label.offset_right = 500
+	$Label.offset_top = -60
+	$Label.offset_bottom = 60
+	$Label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var tween := create_tween()
+	tween.tween_property(color_rect, "modulate:a", 1.0, 1.0)
+	await tween.finished
+	$Label.visible = true
+	show_home_button(true)
+
 func _add_end_button(button_name: String, caption: String, center_offset: Vector2, action: Callable) -> void:
 	if get_node_or_null(button_name) != null:
 		return
@@ -50,7 +77,7 @@ func _end_button_style(color: Color) -> StyleBoxFlat:
 	return style
 
 func hide_restart_button() -> void:
-	for button_name in ["RestartButton", "HomeButton"]:
+	for button_name in ["RestartButton", "HomeButton", "FinishButton"]:
 		var button := get_node_or_null(button_name)
 		if button != null:
 			button.queue_free()
@@ -59,6 +86,11 @@ func _restart_current_level() -> void:
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method("restart_level"):
 		scene.restart_level()
+
+func _finish_current_level() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_method("finish_level"):
+		scene.finish_level()
 
 func _go_home() -> void:
 	hide_restart_button()

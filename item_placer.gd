@@ -49,6 +49,7 @@ func choose_item(item: Item) -> void:
 	selected_item = item.duplicate() as Item
 	clear_selection()
 	selection_changed.emit(selected_item)
+	_log_room_edit("SELECT_FOR_PLACEMENT", "item=%s placement=%s size=%s direction=%s" % [selected_item.name, selected_item.placement_type, str(selected_item.wall_footprint if selected_item.placement_type == "wall" else selected_item.footprint_blocks), _direction_name(selected_item.direction)])
 	show_message("Move " + item.name + " to a wall to place it." if item.placement_type == "wall" else "Click the floor to place " + item.name)
 	
 # validation and coordination function to ensure grid, input, and mouse clicks/keystrokes are valid and invoke the righ fxns
@@ -163,6 +164,7 @@ func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
 		return
 	var placed := item.duplicate() as Item
 	if not grid_manager.set_wall_item(side, origin, placed):
+		_log_room_edit("PLACE_WALL_FAILED", "item=%s | requested %s" % [placed.name, _wall_location_description(placed, side, origin)])
 		show_message("That wall position is occupied or outside the wall.")
 		return
 	if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[item.id] -= 1
@@ -170,6 +172,7 @@ func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
 	selected_wall_item = placed
 	selection_changed.emit(placed)
 	state_changed.emit()
+	_log_room_edit("PLACE_WALL", "item=%s | %s" % [placed.name, _wall_location_description(placed, side, origin)])
 	show_message("Placed: " + placed.name)
 
 func remove_wall_at(mouse_position: Vector2) -> void:
@@ -177,11 +180,13 @@ func remove_wall_at(mouse_position: Vector2) -> void:
 	if hit == null: return
 	var removed := grid_manager.get_wall_item(hit.side, hit.origin)
 	if removed == null: return
+	var removed_location := _wall_location_description(removed, hit.side, removed.wall_origin)
 	grid_manager.unset_wall_item(removed)
 	selected_wall_item = null
 	if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[removed.id] = PlayerProperties.inventory.get(removed.id, 0) + 1
 	selection_changed.emit(null)
 	state_changed.emit()
+	_log_room_edit("DELETE_WALL", "item=%s | %s" % [removed.name, removed_location])
 	show_message("Removed: " + removed.name)
 
 # INPUT HANDLING: LEFT CLICK
@@ -202,6 +207,7 @@ func handle_left_click(mouse_position: Vector2, select_rug: bool = false) -> voi
 			drag_wall_offset = wall_hit.origin - wall_item.wall_origin
 			dragging = true
 			selection_changed.emit(wall_item)
+			_log_room_edit("SELECT_WALL", "item=%s | %s" % [wall_item.name, _wall_location_description(wall_item, wall_item.wall_side, wall_item.wall_origin)])
 			show_message("Selected: " + wall_item.name)
 			return
 		if selected_item != null and selected_item.placement_type == "wall":
@@ -235,6 +241,7 @@ func handle_left_click(mouse_position: Vector2, select_rug: bool = false) -> voi
 		drag_target_cell = selected_cell
 		dragging = true
 		_show_footprint_preview(drag_target_cell, dragged_item, dragged_item)
+		_log_room_edit("SELECT_FLOOR", "item=%s | %s" % [existing_item.name, _floor_location_description(existing_item, existing_item.grid_origin)])
 		show_message("Selected: " + existing_item.name)
 	elif selected_item != null:
 		place_cube(mouse_position, selected_item)
@@ -257,11 +264,13 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 		
 	# ensure cell is available
 	var placed_item = item.duplicate() as Item
+	var requested_origin := grid_manager.worldcoords_to_grid(grid_location)
 	if not grid_manager.set_cell(grid_location, placed_item):
+		_log_room_edit("PLACE_FLOOR_FAILED", "item=%s | requested %s" % [placed_item.name, _floor_location_description(placed_item, requested_origin)])
 		show_message("That cell is occupied.")
 		return
 	
-	print("Grid placement at ({x} {y})".format({"x": grid_location.x, "y": grid_location.z}))
+	_log_room_edit("PLACE_FLOOR", "item=%s | %s" % [placed_item.name, _floor_location_description(placed_item, placed_item.grid_origin)])
 	
 	# Executes this if debug mode is off
 	if not PlayerProperties.DEBUG_SWITCH:
@@ -302,18 +311,27 @@ func finish_drag() -> void:
 		return
 	dragging = false
 	if dragged_wall_item != null:
+		var moving_wall := dragged_wall_item
+		var old_wall_location := _wall_location_description(moving_wall, moving_wall.wall_side, moving_wall.wall_origin)
 		if grid_manager.move_wall_item(dragged_wall_item, drag_wall_side, drag_wall_origin):
+			_log_room_edit("MOVE_WALL", "item=%s | from {%s} | to {%s}" % [moving_wall.name, old_wall_location, _wall_location_description(moving_wall, moving_wall.wall_side, moving_wall.wall_origin)])
 			show_message("Moved: " + dragged_wall_item.name)
 		else:
+			_log_room_edit("MOVE_WALL_FAILED", "item=%s | from {%s} | requested side=%d cell=%s" % [moving_wall.name, old_wall_location, drag_wall_side, str(drag_wall_origin)])
 			show_message("That wall position is occupied or outside the wall.")
 		dragged_wall_item = null
 		dragged_item = null
 		update_selection_marker()
 		return
 	if dragged_item != null and grid_manager.is_valid_cell(drag_target_cell):
+		var moving_item := dragged_item
+		var old_floor_location := _floor_location_description(moving_item, moving_item.grid_origin)
 		if grid_manager.move_item(selected_cell, drag_target_cell, dragged_item):
 			selected_cell = drag_target_cell
+			_log_room_edit("MOVE_FLOOR", "item=%s | from {%s} | to {%s}" % [moving_item.name, old_floor_location, _floor_location_description(moving_item, moving_item.grid_origin)])
+			show_message("Moved: " + moving_item.name)
 		else:
+			_log_room_edit("MOVE_FLOOR_FAILED", "item=%s | from {%s} | requested origin=%s" % [moving_item.name, old_floor_location, str(drag_target_cell)])
 			show_message("That footprint is occupied or outside the room.")
 	dragged_item = null
 	update_selection_marker()
@@ -327,8 +345,14 @@ func rotate_selected() -> void:
 	if selected_item != null and selected_item.placement_type == "wall": return
 	if grid_manager.is_valid_cell(selected_cell) and grid_manager.grid[selected_cell.x][selected_cell.y] != null and grid_manager.grid[selected_cell.x][selected_cell.y].placement_type == "wall": return
 	if selected_item != null:
+		var old_direction: int = selected_item.direction
 		selected_item.direction = (selected_item.direction + 1) % 4
 		_update_preview_from_mouse(get_viewport().get_mouse_position(), selected_item)
+		var preview_location = get_grid_location(get_viewport().get_mouse_position())
+		var location_text := "cursor outside floor"
+		if preview_location != null:
+			location_text = _floor_location_description(selected_item, grid_manager.worldcoords_to_grid(preview_location))
+		_log_room_edit("ROTATE_PREVIEW", "item=%s | direction=%s→%s | %s" % [selected_item.name, _direction_name(old_direction), _direction_name(selected_item.direction), location_text])
 		show_message("Furniture rotated.")
 		return
 	var rotating_item: Item
@@ -336,6 +360,8 @@ func rotate_selected() -> void:
 		rotating_item = placed_selection
 	elif grid_manager.is_valid_cell(selected_cell):
 		rotating_item = grid_manager.grid[selected_cell.x][selected_cell.y]
+	var old_floor_location := _floor_location_description(rotating_item, rotating_item.grid_origin) if rotating_item != null else "unknown position"
+	var old_direction: int = rotating_item.direction if rotating_item != null else Item.SOUTH
 	if grid_manager.rotate_item(selected_cell, rotating_item):
 		if rotating_item != null:
 			selected_cell = rotating_item.grid_origin
@@ -346,8 +372,11 @@ func rotate_selected() -> void:
 			_show_footprint_preview(drag_target_cell, dragged_item, dragged_item)
 		else:
 			update_selection_marker()
+		_log_room_edit("ROTATE_FLOOR", "item=%s | from {%s; direction=%s} | to {%s; direction=%s}" % [rotating_item.name, old_floor_location, _direction_name(old_direction), _floor_location_description(rotating_item, rotating_item.grid_origin), _direction_name(rotating_item.direction)])
 		show_message("Furniture rotated.")
 	else:
+		if rotating_item != null:
+			_log_room_edit("ROTATE_FLOOR_FAILED", "item=%s | current {%s}" % [rotating_item.name, old_floor_location])
 		show_message("Select furniture first.")
 
 func remove_cube(mouse_position: Vector2) -> void:
@@ -361,6 +390,10 @@ func remove_cube(mouse_position: Vector2) -> void:
 func remove_at(location: Vector3, selected_placed_item: Item = null) -> void:
 	var cell := grid_manager.worldcoords_to_grid(location)
 	var removed_anchor := grid_manager.get_anchor_cell(cell)
+	var item_before_delete: Item = selected_placed_item
+	if item_before_delete == null:
+		item_before_delete = grid_manager.grid[removed_anchor.x][removed_anchor.y] if grid_manager.is_valid_cell(removed_anchor) else null
+	var removed_location := _floor_location_description(item_before_delete, item_before_delete.grid_origin) if item_before_delete != null else "unknown position"
 	var removed = grid_manager.unset_cell(location, selected_placed_item)
 	if removed == null:
 		return
@@ -374,6 +407,7 @@ func remove_at(location: Vector3, selected_placed_item: Item = null) -> void:
 		clear_selection()
 		
 	state_changed.emit()
+	_log_room_edit("DELETE_FLOOR", "item=%s | %s" % [removed.name, removed_location])
 	show_message("Removed: " + removed.name)
 
 
@@ -382,6 +416,7 @@ func delete_selected() -> void:
 		return
 	if dragged_wall_item != null or selected_wall_item != null:
 		var wall_item := dragged_wall_item if dragged_wall_item != null else selected_wall_item
+		var wall_location := _wall_location_description(wall_item, wall_item.wall_side, wall_item.wall_origin)
 		grid_manager.unset_wall_item(wall_item)
 		if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[wall_item.id] = PlayerProperties.inventory.get(wall_item.id, 0) + 1
 		dragged_wall_item = null
@@ -389,6 +424,7 @@ func delete_selected() -> void:
 		clear_selection()
 		state_changed.emit()
 		selection_changed.emit(null)
+		_log_room_edit("DELETE_WALL", "item=%s | %s" % [wall_item.name, wall_location])
 		return
 	if not grid_manager.is_valid_cell(selected_cell):
 		show_message("Select furniture first.")
@@ -474,9 +510,48 @@ func reset_room() -> void:
 	selected_item = null
 	clear_selection()
 	PlayerProperties.reset_balance()
-	grid_manager.reset_grid()
+	var restored_level_defaults := false
+	var scene := get_tree().current_scene
+	if not PlayerProperties.free_build_mode and scene != null and scene.has_method("reset_room_to_default"):
+		scene.reset_room_to_default()
+		restored_level_defaults = true
+	else:
+		grid_manager.reset_grid()
 	state_changed.emit()
-	show_message("Room reset!")
+	_log_room_edit("RESET_ROOM", "restored level default furniture" if restored_level_defaults else "cleared floor grid and wall placements")
+	show_message("Room restored to defaults!" if restored_level_defaults else "Room reset!")
+
+func _direction_name(direction: int) -> String:
+	return ["NORTH", "EAST", "SOUTH", "WEST"][posmod(direction, 4)]
+
+func _floor_location_description(item: Item, origin: Vector2i) -> String:
+	if item == null:
+		return "unknown floor location"
+	var footprint := item.get_rotated_footprint()
+	var end_cell := origin + footprint - Vector2i.ONE
+	var start_world := grid_manager.grid_to_worldcoords(origin)
+	var end_world := grid_manager.grid_to_worldcoords(end_cell)
+	var yaw := posmod((Item.SOUTH - item.direction) * 90, 360)
+	return "cells=%s..%s | world_xz_centers=(%s,%s)..(%s,%s)m | footprint=%dx%d cells | direction=%s yaw=%ddeg" % [str(origin), str(end_cell), str(start_world.x), str(start_world.z), str(end_world.x), str(end_world.z), footprint.x, footprint.y, _direction_name(item.direction), yaw]
+
+func _wall_location_description(item: Item, side: int, origin: Vector2i) -> String:
+	if item == null:
+		return "unknown wall location"
+	var end_cell := origin + item.wall_footprint - Vector2i.ONE
+	var side_name := "back(z=+8)" if side == GridManager.WALL_BACK else "west(x=-8)"
+	var cell_size := GridManager.WALL_CELL_SIZE
+	var horizontal_start := (float(origin.x) - GridManager.WALL_GRID_WIDTH * 0.5) * cell_size
+	var horizontal_end := (float(origin.x + item.wall_footprint.x) - GridManager.WALL_GRID_WIDTH * 0.5) * cell_size
+	var height_start := float(origin.y) * cell_size
+	var height_end := float(origin.y + item.wall_footprint.y) * cell_size
+	if side == GridManager.WALL_BACK:
+		return "wall=%s | cells=%s..%s (horizontal,height) | world_x_edges=%s..%sm | height_edges=%s..%sm | footprint=%dx%d cells" % [side_name, str(origin), str(end_cell), str(horizontal_start), str(horizontal_end), str(height_start), str(height_end), item.wall_footprint.x, item.wall_footprint.y]
+	var world_z_start := -horizontal_start
+	var world_z_end := -horizontal_end
+	return "wall=%s | cells=%s..%s (horizontal,height) | world_z_edges=%s..%sm | height_edges=%s..%sm | footprint=%dx%d cells" % [side_name, str(origin), str(end_cell), str(world_z_start), str(world_z_end), str(height_start), str(height_end), item.wall_footprint.x, item.wall_footprint.y]
+
+func _log_room_edit(action: String, details: String) -> void:
+	print("[ROOM_EDIT] %s | %s" % [action, details])
 
 func show_message(message: String) -> void:
 	print(message)

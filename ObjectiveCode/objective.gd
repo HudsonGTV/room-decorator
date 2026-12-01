@@ -17,8 +17,8 @@ func set_description(s:String):
 func set_func(fn: Callable):
 	req_function = fn
 	
-func update(grid : Array) -> bool:
-	if(checkProgress(grid)):
+func update(grid : Array, wall_grid: Array = []) -> bool:
+	if(checkProgress(grid, wall_grid)):
 		if($Hbox/VBoxContainer/Progress.texture == x_image):
 			$Hbox/VBoxContainer/Progress.texture = check_image
 		return true
@@ -27,7 +27,7 @@ func update(grid : Array) -> bool:
 			$Hbox/VBoxContainer/Progress.texture = x_image
 		return false
 		
-func checkProgress(grid) -> bool:
-	var v = req_function.call(grid)
+func checkProgress(grid, wall_grid: Array = []) -> bool:
+	var v = req_function.call(grid, wall_grid)
 	print("CHECKING" + " : " + str(v))
 	return v

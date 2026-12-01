@@ -29,6 +29,11 @@ offset_right = 279.0
 offset_bottom = 75.0
 grow_vertical = 2
 
+[node name="Student" type="Label" parent="Objectives"]
+layout_mode = 2
+autowrap_mode = 3
+text = ""
+
 [node name="Remaining Time" type="PanelContainer" parent="Objectives" unique_id=344668521]
 layout_mode = 2
 theme = ExtResource("2_hyyfl")
