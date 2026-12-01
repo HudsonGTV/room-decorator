@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://cf7pi23iqusr4"]
+
+[ext_resource type="Texture2D" uid="uid://g2dyk6gism4c" path="res://temoc.png" id="1_lc0cw"]
+[ext_resource type="Script" uid="uid://d0g1schqs3fa3" path="res://jumpscare.gd" id="2_dkw4f"]
+
+[node name="Jumpscare" type="TextureRect" unique_id=810269929]
+top_level = true
+z_index = 100
+z_as_relative = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -106.5
+offset_top = -105.0
+offset_right = 106.5
+offset_bottom = 105.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset_ratio = Vector2(0.5, 0.5)
+texture = ExtResource("1_lc0cw")
+script = ExtResource("2_dkw4f")

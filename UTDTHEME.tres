@@ -1,0 +1,15 @@
+[gd_resource type="Theme" format=3 uid="uid://dxu60n5wcgkhu"]
+
+[ext_resource type="FontFile" uid="uid://wuhh7tqegyp2" path="res://Assets/fonts/Fredoka/static/Fredoka-Medium.ttf" id="1_3qsry"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hyyfl"]
+bg_color = Color(1, 0.7882353, 0.47058824, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[resource]
+Label/colors/font_color = Color(0, 0, 0, 1)
+Label/fonts/font = ExtResource("1_3qsry")
+PanelContainer/styles/panel = SubResource("StyleBoxFlat_hyyfl")

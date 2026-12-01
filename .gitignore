@@ -1,0 +1,9 @@
+# Godot generated files
+.godot/
+
+# Temporary files
+*.tmp
+
+# Windows generated files
+Thumbs.db
+Desktop.ini

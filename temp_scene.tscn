@@ -1,0 +1,88 @@
+[gd_scene format=3 uid="uid://uu8maoj2esg6"]
+
+[ext_resource type="Script" uid="uid://u3y8qn2xpsek" path="res://World.gd" id="1_2bj0j"]
+[ext_resource type="Script" uid="uid://0n6yddii402f" path="res://item_placer.gd" id="1_bmn5f"]
+[ext_resource type="Script" uid="uid://by7q2gjpy0alk" path="res://grid_manager.gd" id="2_nrdml"]
+[ext_resource type="PackedScene" uid="uid://wc72j5da1ahr" path="res://ObjectiveCode/objective_manager.tscn" id="3_x6soy"]
+[ext_resource type="Script" uid="uid://dkdmub6wgafm" path="res://game_ui.gd" id="4_dw8g6"]
+[ext_resource type="PackedScene" uid="uid://b5ojmy1vundqt" path="res://shop_ui.tscn" id="5_2bj0j"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y8db2"]
+albedo_color = Color(0.7764706, 0.63529414, 0.4862745, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_6iah7"]
+size = Vector2(16, 16)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r33cx"]
+albedo_color = Color(0.78352344, 0.7835234, 0.7835234, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nk20c"]
+albedo_color = Color(0.95686275, 0.8392157, 0.84313726, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cqx3v"]
+size = Vector3(0.001, 0.5106201, 1.492218)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x6soy"]
+albedo_color = Color(0.90588236, 0.74509805, 0.7647059, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_y8db2"]
+size = Vector3(1.0053711, 4.4028454, 0.001)
+
+[sub_resource type="Environment" id="Environment_y8db2"]
+background_mode = 1
+background_color = Color(0.77876145, 0.84528685, 0.91352916, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.98039216, 0.9764706, 0.9647059, 1)
+ambient_light_energy = 0.7
+
+[node name="temp_scene" type="Node3D" unique_id=1421648729]
+script = ExtResource("1_2bj0j")
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=729304575]
+material_override = SubResource("StandardMaterial3D_y8db2")
+mesh = SubResource("PlaneMesh_6iah7")
+surface_material_override/0 = SubResource("StandardMaterial3D_r33cx")
+script = ExtResource("2_nrdml")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1867046359 node_paths=PackedStringArray("grid_manager")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 12, -10)
+v_offset = -1.0
+projection = 1
+size = 23.0
+script = ExtResource("1_bmn5f")
+grid_manager = NodePath("../Floor")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=332966641]
+transform = Transform3D(0.7071067, 0.6123724, -0.35355332, 0, 0.4999999, 0.8660253, 0.7071067, -0.6123724, 0.35355332, 0, 0, 0)
+shadow_enabled = true
+shadow_opacity = 0.5
+shadow_blur = 2.169
+
+[node name="ObjectiveManager" parent="." unique_id=924455408 instance=ExtResource("3_x6soy")]
+
+[node name="Rightwall" type="MeshInstance3D" parent="." unique_id=1679593796]
+transform = Transform3D(17.301195, 0, 0, 0, 15, 0, 0, 0, 10.722294, -7.991349, 3.83, 0.019793749)
+material_override = SubResource("StandardMaterial3D_nk20c")
+mesh = SubResource("BoxMesh_cqx3v")
+
+[node name="LeftWall" type="MeshInstance3D" parent="." unique_id=1985702601]
+transform = Transform3D(15.914522, 0, 0, 0, 1.7242445, 0, 0, 0, 1.1494963, 0.023252299, 3.797, 7.999425)
+material_override = SubResource("StandardMaterial3D_x6soy")
+mesh = SubResource("BoxMesh_y8db2")
+
+[node name="GameUI" type="CanvasLayer" parent="." unique_id=281494728 node_paths=PackedStringArray("placer")]
+script = ExtResource("4_dw8g6")
+placer = NodePath("../Camera3D")
+use_simple_challenge = null
+
+[node name="ShopLayer" type="CanvasLayer" parent="." unique_id=1629838020]
+
+[node name="ShopUI" parent="ShopLayer" unique_id=509413833 instance=ExtResource("5_2bj0j")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2108908818]
+environment = SubResource("Environment_y8db2")
+
+[connection signal="grid_changed" from="Floor" to="ObjectiveManager" method="update_objectives"]
+[connection signal="defeated" from="ObjectiveManager" to="." method="defeated"]
+[connection signal="request_update" from="ObjectiveManager" to="Floor" method="_on_objective_manager_request_update"]
+[connection signal="won" from="ObjectiveManager" to="." method="won"]
