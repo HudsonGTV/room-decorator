@@ -2,7 +2,17 @@ extends Node
 
 const BACKGROUND_MUSIC: AudioStreamMP3 = preload("res://Assets/background_music.mp3")
 const GAMEPLAY_MUSIC: AudioStreamMP3 = preload("res://Assets/levels_gameplay_music.mp3")
+const MENU_SFX: AudioStreamMP3 = preload("res://Assets/menu.mp3")
+const UI_BUTTON_SFX: AudioStreamMP3 = preload("res://Assets/ui_button.mp3")
+const CHECK_SFX: AudioStreamMP3 = preload("res://Assets/check.mp3")
+const ROTATE_SFX: AudioStreamMP3 = preload("res://Assets/rotate.mp3")
+const TRASH_SFX: AudioStreamMP3 = preload("res://Assets/trash.mp3")
 const GAMEPLAY_VOLUME_DB := -20.0
+const MENU_SFX_VOLUME_DB := -4.0
+const UI_BUTTON_SFX_VOLUME_DB := 0.0
+const CHECK_SFX_VOLUME_DB := 0.0
+const ROTATE_SFX_VOLUME_DB := 0.0
+const TRASH_SFX_VOLUME_DB := 0.0
 
 var _background_player: AudioStreamPlayer
 var _gameplay_player: AudioStreamPlayer
@@ -41,6 +51,33 @@ func fade_gameplay_for_scare() -> void:
 func restore_gameplay_after_scare() -> void:
 	if _gameplay_mode:
 		_fade_gameplay_to(GAMEPLAY_VOLUME_DB, 1.25)
+
+func play_menu_sfx() -> void:
+	_play_sfx(MENU_SFX, MENU_SFX_VOLUME_DB)
+
+func play_ui_button_sfx() -> void:
+	_play_sfx(UI_BUTTON_SFX, UI_BUTTON_SFX_VOLUME_DB)
+
+func play_check_sfx() -> void:
+	_play_sfx(CHECK_SFX, CHECK_SFX_VOLUME_DB)
+
+func play_rotate_sfx() -> void:
+	_play_sfx(ROTATE_SFX, ROTATE_SFX_VOLUME_DB)
+
+func play_trash_sfx() -> void:
+	_play_sfx(TRASH_SFX, TRASH_SFX_VOLUME_DB)
+
+func _play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
+	if stream == null:
+		return
+	var player := AudioStreamPlayer.new()
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	player.bus = "Master"
+	player.stream = stream
+	player.volume_db = volume_db
+	player.finished.connect(player.queue_free)
+	add_child(player)
+	player.play()
 
 func _fade_gameplay_to(target_db: float, duration: float) -> void:
 	if _gameplay_player == null:

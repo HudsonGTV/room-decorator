@@ -172,6 +172,7 @@ func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
 	selected_wall_item = placed
 	selection_changed.emit(placed)
 	state_changed.emit()
+	AudioManager.play_ui_button_sfx()
 	_log_room_edit("PLACE_WALL", "item=%s | %s" % [placed.name, _wall_location_description(placed, side, origin)])
 	show_message("Placed: " + placed.name)
 
@@ -284,6 +285,7 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 	# update selection state
 	update_selection_marker()
 	state_changed.emit()
+	AudioManager.play_ui_button_sfx()
 	
 	show_message("Placed: " + placed_item.name + (". Shift-click the carpet to select it under furniture." if grid_manager._is_rug(placed_item) else ""))
 
@@ -353,6 +355,7 @@ func rotate_selected() -> void:
 		if preview_location != null:
 			location_text = _floor_location_description(selected_item, grid_manager.worldcoords_to_grid(preview_location))
 		_log_room_edit("ROTATE_PREVIEW", "item=%s | direction=%s→%s | %s" % [selected_item.name, _direction_name(old_direction), _direction_name(selected_item.direction), location_text])
+		AudioManager.play_rotate_sfx()
 		show_message("Furniture rotated.")
 		return
 	var rotating_item: Item
@@ -373,6 +376,7 @@ func rotate_selected() -> void:
 		else:
 			update_selection_marker()
 		_log_room_edit("ROTATE_FLOOR", "item=%s | from {%s; direction=%s} | to {%s; direction=%s}" % [rotating_item.name, old_floor_location, _direction_name(old_direction), _floor_location_description(rotating_item, rotating_item.grid_origin), _direction_name(rotating_item.direction)])
+		AudioManager.play_rotate_sfx()
 		show_message("Furniture rotated.")
 	else:
 		if rotating_item != null:
@@ -387,7 +391,7 @@ func remove_cube(mouse_position: Vector2) -> void:
 		remove_at(grid_location)
 
 
-func remove_at(location: Vector3, selected_placed_item: Item = null) -> void:
+func remove_at(location: Vector3, selected_placed_item: Item = null) -> bool:
 	var cell := grid_manager.worldcoords_to_grid(location)
 	var removed_anchor := grid_manager.get_anchor_cell(cell)
 	var item_before_delete: Item = selected_placed_item
@@ -396,7 +400,7 @@ func remove_at(location: Vector3, selected_placed_item: Item = null) -> void:
 	var removed_location := _floor_location_description(item_before_delete, item_before_delete.grid_origin) if item_before_delete != null else "unknown position"
 	var removed = grid_manager.unset_cell(location, selected_placed_item)
 	if removed == null:
-		return
+		return false
 	# increase item quantity (add item back to player's inventory) 
 	# after removal
 	if not PlayerProperties.DEBUG_SWITCH:
@@ -409,6 +413,7 @@ func remove_at(location: Vector3, selected_placed_item: Item = null) -> void:
 	state_changed.emit()
 	_log_room_edit("DELETE_FLOOR", "item=%s | %s" % [removed.name, removed_location])
 	show_message("Removed: " + removed.name)
+	return true
 
 
 func delete_selected() -> void:
@@ -424,12 +429,14 @@ func delete_selected() -> void:
 		clear_selection()
 		state_changed.emit()
 		selection_changed.emit(null)
+		AudioManager.play_trash_sfx()
 		_log_room_edit("DELETE_WALL", "item=%s | %s" % [wall_item.name, wall_location])
 		return
 	if not grid_manager.is_valid_cell(selected_cell):
 		show_message("Select furniture first.")
 		return
-	remove_at(grid_manager.grid_to_worldcoords(selected_cell), placed_selection)
+	if remove_at(grid_manager.grid_to_worldcoords(selected_cell), placed_selection):
+		AudioManager.play_trash_sfx()
 
 # create green square under selected cell
 func create_selection_marker() -> void:

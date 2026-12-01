@@ -32,6 +32,8 @@ func update(grid : Array, wall_grid: Array = []) -> bool:
 	if(checkProgress(grid, wall_grid)):
 		if($Hbox/VBoxContainer/Progress.texture == x_image):
 			$Hbox/VBoxContainer/Progress.texture = check_image
+			if not PlayerProperties.free_build_mode:
+				AudioManager.play_check_sfx()
 		return true
 	else:
 		if($Hbox/VBoxContainer/Progress.texture == check_image):

@@ -123,9 +123,11 @@ func _mode_button(caption: String, action: Callable) -> Button:
 	return button
 
 func _start_levels() -> void:
+	AudioManager.play_menu_sfx()
 	get_tree().set_meta("free_decorate_demo", false)
 	get_tree().change_scene_to_file(INTRO_SCENE)
 
 func _start_free_decorating() -> void:
+	AudioManager.play_menu_sfx()
 	get_tree().set_meta("free_decorate_demo", true)
 	get_tree().change_scene_to_file(GAME_SCENE)

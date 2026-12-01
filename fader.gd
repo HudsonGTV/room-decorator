@@ -84,6 +84,7 @@ func hide_restart_button() -> void:
 			button.queue_free()
 
 func _restart_current_level() -> void:
+	AudioManager.play_menu_sfx()
 	get_tree().paused = false
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method("restart_level"):
@@ -95,6 +96,7 @@ func _finish_current_level() -> void:
 		scene.finish_level()
 
 func _go_home() -> void:
+	AudioManager.play_menu_sfx()
 	get_tree().paused = false
 	hide_restart_button()
 	await fade_from_black(0.4)

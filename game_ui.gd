@@ -282,6 +282,7 @@ func purchase_item(item: Item) -> bool:
 	return true
 
 func preview_item(item: Item) -> void:
+	AudioManager.play_ui_button_sfx()
 	placer.choose_item(item)
 	status_label.text = "Selected: " + item.name
 	print("Selected: ", item.name)
