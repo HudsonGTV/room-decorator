@@ -1,6 +1,7 @@
 extends Control
 
 const GAME_SCENE := "res://temp_scene.tscn"
+const INTRO_SCENE := "res://intro_sequence.tscn"
 const INK := Color("#634039")
 const PEACH := Color("#FFC978")
 const PINK := Color("#F9DEDE")
@@ -34,22 +35,22 @@ func _build_screen() -> void:
 	add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(680, 470)
+	card.custom_minimum_size = Vector2(720, 550)
 	var card_style := StyleBoxFlat.new()
 	card_style.bg_color = Color.WHITE
 	card_style.set_corner_radius_all(28)
 	card_style.set_border_width_all(3)
 	card_style.border_color = PINK.darkened(0.12)
-	card_style.content_margin_left = 64
-	card_style.content_margin_right = 64
-	card_style.content_margin_top = 48
-	card_style.content_margin_bottom = 40
+	card_style.content_margin_left = 56
+	card_style.content_margin_right = 56
+	card_style.content_margin_top = 38
+	card_style.content_margin_bottom = 34
 	card.add_theme_stylebox_override("panel", card_style)
 	center.add_child(card)
 
 	var content := VBoxContainer.new()
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_theme_constant_override("separation", 18)
+	content.add_theme_constant_override("separation", 12)
 	card.add_child(content)
 
 	var eyebrow := _label("ROOM DECORATING DEMO", 18, PEACH.darkened(0.35))
@@ -60,30 +61,29 @@ func _build_screen() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
 
-	var subtitle := _label("Arrange your space at your own pace.", 22, INK.lightened(0.18))
+	var subtitle := _label("Choose how you'd like to play.", 22, INK.lightened(0.18))
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(subtitle)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size.y = 12
+	spacer.custom_minimum_size.y = 4
 	content.add_child(spacer)
 
-	var start_button := Button.new()
-	start_button.text = "START DECORATING"
-	start_button.custom_minimum_size = Vector2(300, 68)
-	start_button.focus_mode = Control.FOCUS_NONE
-	start_button.add_theme_font_override("font", FONT)
-	start_button.add_theme_font_size_override("font_size", 24)
-	start_button.add_theme_color_override("font_color", INK)
-	start_button.add_theme_color_override("font_hover_color", INK)
-	start_button.add_theme_stylebox_override("normal", _button_style(SAGE))
-	start_button.add_theme_stylebox_override("hover", _button_style(SAGE.lightened(0.1)))
-	start_button.add_theme_stylebox_override("pressed", _button_style(SAGE.darkened(0.1)))
-	start_button.pressed.connect(_start_game)
-	content.add_child(start_button)
-	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var levels_button := _mode_button("LEVELS", _start_levels)
+	content.add_child(levels_button)
+	levels_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var levels_hint := _label("Follow Temoc's briefing into the level challenges.", 16, INK.lightened(0.25))
+	levels_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(levels_hint)
 
-	var hint := _label("8 × 8 room • no timer or objectives", 17, INK.lightened(0.25))
+	var free_button := _mode_button("FREE DECORATING", _start_free_decorating)
+	content.add_child(free_button)
+	free_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var free_hint := _label("Decorate freely, with no objectives or timer.", 16, INK.lightened(0.25))
+	free_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(free_hint)
+
+	var hint := _label("Pick a mode to start", 16, INK.lightened(0.25))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(hint)
 
@@ -105,5 +105,26 @@ func _button_style(color: Color) -> StyleBoxFlat:
 	style.content_margin_bottom = 14
 	return style
 
-func _start_game() -> void:
+
+func _mode_button(caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(330, 58)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_override("font", FONT)
+	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_color_override("font_color", INK)
+	button.add_theme_color_override("font_hover_color", INK)
+	button.add_theme_stylebox_override("normal", _button_style(SAGE))
+	button.add_theme_stylebox_override("hover", _button_style(SAGE.lightened(0.1)))
+	button.add_theme_stylebox_override("pressed", _button_style(SAGE.darkened(0.1)))
+	button.pressed.connect(action)
+	return button
+
+func _start_levels() -> void:
+	get_tree().set_meta("free_decorate_demo", false)
+	get_tree().change_scene_to_file(INTRO_SCENE)
+
+func _start_free_decorating() -> void:
+	get_tree().set_meta("free_decorate_demo", true)
 	get_tree().change_scene_to_file(GAME_SCENE)

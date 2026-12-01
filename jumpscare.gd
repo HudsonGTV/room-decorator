@@ -18,4 +18,5 @@ func endScare() -> void:
 	Fader.update_message("You were eaten by Temoc")
 	await Fader.fade_to_black(0.7)
 	Fader.show_restart_button()
+	Fader.show_home_button()
 	

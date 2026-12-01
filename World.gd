@@ -4,6 +4,9 @@ var level = 1
 @export var free_decorate_demo: bool = true
 
 func _ready():
+	free_decorate_demo = bool(get_tree().get_meta("free_decorate_demo", free_decorate_demo))
+	if get_tree().has_meta("free_decorate_demo"):
+		get_tree().remove_meta("free_decorate_demo")
 	PlayerProperties.free_build_mode = free_decorate_demo
 	if free_decorate_demo:
 		$Floor.initialize_grid()
@@ -48,5 +51,6 @@ func won() -> void:
 	if(level - 1 >= Levels.LEVELCOUNT):
 		Fader.update_message("You survived Temoc. For now.")
 		await Fader.fade_to_black(4)
+		Fader.show_home_button(true)
 	else:
 		next_level()
