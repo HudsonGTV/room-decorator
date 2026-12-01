@@ -26,7 +26,9 @@ static func award_level_win() -> void:
 static func reset_inventory() -> void:
 	inventory.clear()
 
-static func reset_state() -> void:
+# Not named reset_state(): PlayerProperties.reset_state() resolves to the
+# built-in Resource.reset_state() on the script object and silently does nothing.
+static func reset_player_state() -> void:
 	reset_balance()
 	reset_inventory()
 	

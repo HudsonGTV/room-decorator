@@ -7,12 +7,14 @@ const UI_BUTTON_SFX: AudioStreamMP3 = preload("res://Assets/ui_button.mp3")
 const CHECK_SFX: AudioStreamMP3 = preload("res://Assets/check.mp3")
 const ROTATE_SFX: AudioStreamMP3 = preload("res://Assets/rotate.mp3")
 const TRASH_SFX: AudioStreamMP3 = preload("res://Assets/trash.mp3")
+const BUY_SFX: AudioStreamMP3 = preload("res://Assets/buy.mp3")
 const GAMEPLAY_VOLUME_DB := -20.0
 const MENU_SFX_VOLUME_DB := -4.0
 const UI_BUTTON_SFX_VOLUME_DB := 0.0
 const CHECK_SFX_VOLUME_DB := 0.0
 const ROTATE_SFX_VOLUME_DB := -4.0
 const TRASH_SFX_VOLUME_DB := -4.0
+const BUY_SFX_VOLUME_DB := 0.0
 
 var _background_player: AudioStreamPlayer
 var _gameplay_player: AudioStreamPlayer
@@ -66,6 +68,9 @@ func play_rotate_sfx() -> void:
 
 func play_trash_sfx() -> void:
 	_play_sfx(TRASH_SFX, TRASH_SFX_VOLUME_DB)
+
+func play_buy_sfx() -> void:
+	_play_sfx(BUY_SFX, BUY_SFX_VOLUME_DB)
 
 func _play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
 	if stream == null:

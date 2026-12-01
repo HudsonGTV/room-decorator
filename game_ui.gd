@@ -277,6 +277,7 @@ func purchase_item(item: Item) -> bool:
 	if not PlayerProperties.purchase_item(item):
 		return false
 
+	AudioManager.play_buy_sfx()
 	update_balance()
 	return true
 
@@ -325,7 +326,7 @@ func create_ui() -> void:
 		timer_label = make_label("Time: 120s", 20)
 		top.add_child(timer_label)
 
-	# Comet Cash and Home button are only part of free decorating; level mode has its own progression.
+	# Comet Cash is only part of free decorating; level mode has its own progression.
 	if PlayerProperties.free_build_mode:
 		var cash_panel = PanelContainer.new()
 		cash_panel.add_theme_stylebox_override("panel", make_style(CREAM, 18))
@@ -337,21 +338,22 @@ func create_ui() -> void:
 		balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cash_panel.add_child(balance_label)
 
-		var home_button = Button.new()
-		home_button.name = "HomeButton"
-		home_button.text = "Home"
-		home_button.focus_mode = Control.FOCUS_NONE
-		root.add_child(home_button)
-		home_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		home_button.offset_left = -132
-		home_button.offset_right = -18
-		home_button.offset_top = 16
-		home_button.offset_bottom = 56
-		style_button(home_button, SAGE)
-		home_button.add_theme_stylebox_override("normal", make_style(SAGE, 20))
-		home_button.add_theme_stylebox_override("hover", make_style(SAGE.lightened(0.10), 20))
-		home_button.add_theme_stylebox_override("pressed", make_style(SAGE.darkened(0.12), 20))
-		home_button.pressed.connect(_go_home)
+	# Home button (top right) in both Room Design and Move-in Prep.
+	var home_button = Button.new()
+	home_button.name = "HomeButton"
+	home_button.text = "Home"
+	home_button.focus_mode = Control.FOCUS_NONE
+	root.add_child(home_button)
+	home_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	home_button.offset_left = -132
+	home_button.offset_right = -18
+	home_button.offset_top = 16
+	home_button.offset_bottom = 56
+	style_button(home_button, SAGE)
+	home_button.add_theme_stylebox_override("normal", make_style(SAGE, 20))
+	home_button.add_theme_stylebox_override("hover", make_style(SAGE.lightened(0.10), 20))
+	home_button.add_theme_stylebox_override("pressed", make_style(SAGE.darkened(0.12), 20))
+	home_button.pressed.connect(_go_home)
 
 	# ====================== FURNITURE SELECTION BAR =================
 	# Bottom ivnentory: furniture cards and editing buttons.
@@ -391,6 +393,23 @@ func create_ui() -> void:
 	
 	# show/hide inventory when "Build" is clicked
 	build_button.pressed.connect(func(): panel.visible = not panel.visible)
+
+	# Save Room (Room Design only): sits just above the Build button.
+	if PlayerProperties.free_build_mode:
+		var save_button := Button.new()
+		save_button.text = "Save"
+		save_button.focus_mode = Control.FOCUS_NONE
+		save_button.pressed.connect(save_room)
+		root.add_child(save_button)
+		style_button(save_button, PINK)
+		save_button.add_theme_stylebox_override("normal", make_style(PINK, 22))
+		save_button.add_theme_stylebox_override("hover", make_style(PINK.lightened(0.10), 22))
+		save_button.add_theme_stylebox_override("pressed", make_style(PINK.darkened(0.08), 22))
+		save_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		save_button.offset_left = build_button.offset_left
+		save_button.offset_right = build_button.offset_right
+		save_button.offset_bottom = build_button.offset_top - 12
+		save_button.offset_top = save_button.offset_bottom - 44
 	
 	# =========================================================================
 	
@@ -528,6 +547,22 @@ func add_button(container: Container, label: String, action: Callable) -> Button
 	container.add_child(button)
 	
 	return button
+
+# Every purchasable furniture Item across all categories.
+func get_catalog_items() -> Array[Item]:
+	var result: Array[Item] = []
+	for item_type in item_types:
+		for item in item_type.items:
+			result.append(item)
+	return result
+
+# SAVE ROOM (Room Design only): store furniture, Comet Cash and inventory.
+func save_room() -> void:
+	AudioManager.play_menu_sfx()
+	if RoomSave.save_room(placer.grid_manager, get_catalog_items()):
+		update_message("Room saved!")
+	else:
+		update_message("Could not save the room.")
 
 # UPDATE BALANCE: display current player funds.
 func update_balance() -> void:

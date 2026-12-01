@@ -316,7 +316,7 @@ func _build_room(room: Node3D) -> void:
 	_place_floor(room, "TinyDeskForTinyLiving", Vector3(1.0, 0.0, 5.0), 90.0)
 	_place_floor(room, "LovelyDiningChair", Vector3(1.0, 0.0, 3.2), 0.0)
 	_place_floor(room, "PowerTowerBookcase", Vector3(4.6, 0.0, 5.0), 180.0)
-	_place_floor(room, "VerticalMiniGarden", Vector3(-2.4, 0.0, 5.0), 180.0)
+	_place_floor(room, "VerticalMiniGarden", Vector3(-2.4, 0.0, 5.0), 90.0)
 	_place_floor(room, "SirCumferenceCoffeeTable", Vector3(1.0, 0.03, -0.5), 0.0)
 	_place_floor(room, "LovelyArmchair", Vector3(4.2, 0.0, -1.0), -90.0)
 

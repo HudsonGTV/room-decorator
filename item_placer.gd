@@ -514,7 +514,7 @@ func reset_room() -> void:
 		return
 	selected_item = null
 	clear_selection()
-	PlayerProperties.reset_state()
+	PlayerProperties.reset_player_state()
 	var restored_level_defaults := false
 	var scene := get_tree().current_scene
 	if not PlayerProperties.free_build_mode and scene != null and scene.has_method("reset_room_to_default"):

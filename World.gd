@@ -8,12 +8,15 @@ func _enter_tree() -> void:
 	if get_tree().has_meta("free_decorate_demo"):
 		get_tree().remove_meta("free_decorate_demo")
 	PlayerProperties.free_build_mode = free_decorate_demo
-	PlayerProperties.reset_state()
+	PlayerProperties.reset_player_state()
 
 func _ready():
 	AudioManager.set_gameplay_mode(not free_decorate_demo)
 	if free_decorate_demo:
 		$Floor.initialize_grid()
+		if RoomSave.load_room($Floor, $GameUI.get_catalog_items()):
+			$Camera3D.state_changed.emit()
+			$GameUI.update_message("Welcome back! Your saved room is loaded.")
 		$ObjectiveManager.reset_objectives()
 		$ObjectiveManager/Timer.stop()
 		$ObjectiveManager.hide()
@@ -22,6 +25,12 @@ func _ready():
 	next_level()
 
 func next_level() -> void:
+	# defeated() turns placement off for the jumpscare; every level starts with
+	# it back on and nothing selected from the previous attempt.
+	var placer: ItemPlacer = $Camera3D
+	placer.input_enabled = true
+	placer.selected_item = null
+	placer.clear_selection()
 	var level_dict = Levels.get_level(level)
 	var funcs = level_dict.get("funcs")
 	var count_funcs = level_dict.get("count_funcs", [])
@@ -99,6 +108,8 @@ func restart_level() -> void:
 	var jump = get_node_or_null("Jumpscare")
 	if jump != null:
 		jump.queue_free()
+	# The jumpscare fades the level music out; bring it back for the retry.
+	AudioManager.restore_gameplay_after_scare()
 	level = maxi(1, level - 1)
 	PlayerProperties.reset_balance()
 	$Camera3D.state_changed.emit()
