@@ -32,8 +32,8 @@ var drag_wall_offset := Vector2i.ZERO
 # zooming changes `size` (the visible height in meters).
 const ZOOM_STEP := 0.9				# size multiplier per wheel notch
 const MIN_VIEW_SIZE := 6.0			# most zoomed in
-const MAX_VIEW_SIZE := 40.0			# most zoomed out
-const MAX_PAN_DISTANCE := 20.0		# keeps the room from being dragged out of view
+const MAX_VIEW_SIZE := 25.0			# most zoomed out
+const MAX_PAN_DISTANCE := 10.0		# keeps the room from being dragged out of view
 var _home_position: Vector3
 var _home_size: float
 var _panning: bool = false

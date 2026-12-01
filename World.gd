@@ -3,6 +3,10 @@ var jumpscare_scene = preload("res://jumpscare.tscn")
 var level = 1
 @export var free_decorate_demo: bool = true
 
+# The room is dim by default so lamps matter. Raise these to brighten it.
+@export_range(0.0, 1.5) var ambient_energy: float = 0.25	# general fill light
+@export_range(0.0, 2.0) var sun_energy: float = 0.45		# the directional light
+
 func _enter_tree() -> void:
 	free_decorate_demo = bool(get_tree().get_meta("free_decorate_demo", free_decorate_demo))
 	if get_tree().has_meta("free_decorate_demo"):
@@ -10,7 +14,16 @@ func _enter_tree() -> void:
 	PlayerProperties.free_build_mode = free_decorate_demo
 	PlayerProperties.reset_player_state()
 
+func _apply_room_lighting() -> void:
+	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world_environment != null and world_environment.environment != null:
+		world_environment.environment.ambient_light_energy = ambient_energy
+	var sun := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	if sun != null:
+		sun.light_energy = sun_energy
+
 func _ready():
+	_apply_room_lighting()
 	AudioManager.set_gameplay_mode(not free_decorate_demo)
 	if free_decorate_demo:
 		$Floor.initialize_grid()

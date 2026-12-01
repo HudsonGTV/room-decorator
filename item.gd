@@ -26,6 +26,11 @@ const WALLPAPER_TYPE := "Wallpaper"
 @export var wall_footprint: Vector2i = Vector2i.ONE
 @export var wall_vertical_alignment: String = "center"
  
+# Lighting items glow. light_radius is how far the light reaches, in meters
+# (one floor cell is 2 m); 0 means the item gives off no light.
+@export var light_radius: float = 0.0
+@export var light_color: Color = Color.WHITE
+ 
 # A wall item uses (along-wall cell, height cell) and one of the room's two walls.
 var wall_side: int = -1
 var wall_origin: Vector2i = Vector2i(-1, -1)
@@ -70,6 +75,19 @@ const ASSET_FOOTPRINTS := {
 	"TinytLiving_MiracleMirror": Vector2i(1, 1),
 	"VerticalMiniGarden": Vector2i(1, 1),
 }
+ 
+# Light settings per lighting asset: radius in meters and light color.
+const ASSET_LIGHTS := {
+	"DonTrippLightFixture": {"radius": 14.0, "color": Color("#FFE2B0")},
+	"LampWithoutStorage": {"radius": 6.0, "color": Color("#FFD9A0")},
+	"TheModernDeskLamp": {"radius": 4.5, "color": Color("#FFF1CC")},
+}
+ 
+static func light_radius_for_asset(asset_name: String) -> float:
+	return float(ASSET_LIGHTS.get(asset_name, {}).get("radius", 0.0))
+ 
+static func light_color_for_asset(asset_name: String) -> Color:
+	return ASSET_LIGHTS.get(asset_name, {}).get("color", Color.WHITE)
  
 const WALL_PLACEABLE_ASSETS := ["JustALittlePeek", "SimpleandCleanArt", "TinytLiving_MiracleMirror", "TieredShelf"]
  
@@ -116,6 +134,9 @@ static func render_scale_for_asset(asset_name: String) -> float:
 static func floor_offset_for_asset(asset_name: String) -> float:
 	return -0.15 if asset_name == "OpenShelf" else 0.0
  
+func is_light() -> bool:
+	return light_radius > 0.0
+ 
 func is_wallpaper() -> bool:
 	return item_type == WALLPAPER_TYPE
  
@@ -134,6 +155,10 @@ func _init(name: String = "Empty", price: float = 0.0,
 	self.color = color
 	self.model = model
 	self.item_type = item_type_string
+	# Every Item built from an asset name (shop catalog, saved rooms, level
+	# defaults) picks up that asset's light settings automatically.
+	self.light_radius = Item.light_radius_for_asset(name)
+	self.light_color = Item.light_color_for_asset(name)
  
 static func empty():
 	return Item.new()

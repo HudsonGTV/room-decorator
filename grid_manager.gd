@@ -37,6 +37,9 @@ var _wall_default_color: Color = FALLBACK_WALL_COLOR
 var _wall_material: StandardMaterial3D
 var _walls_collected: bool = false
  
+# Brightness of every lighting item's glow (its reach and color come from the Item).
+const LIGHT_ENERGY := 2.5
+ 
 # shared resources so every cube doesn't allocate its own mesh
 var _cube_mesh: BoxMesh
  
@@ -301,6 +304,7 @@ func _render_item(item: Item) -> Node3D:
 	var mounted_depth := 0.05
 	var mounted_height := 0.0
 	var rendered_surface_height := 0.8
+	var model_top := 0.8	# height of the rendered model; where a lamp's light sits
 	if item.model != null:
 		model = item.model.instantiate()
 		_collect_model_bounds(model, Transform3D.IDENTITY, model_points)
@@ -339,6 +343,7 @@ func _render_item(item: Item) -> Node3D:
 					# The model holder shifts its lowest point to y=0, so the
 					# tabletop height is the full scaled model height.
 					rendered_surface_height = maxf(0.05, bounds.size.y * holder_scale.y + item.floor_contact_offset)
+				model_top = bounds.size.y * holder_scale.y
 				var model_holder := Node3D.new()
 				model_holder.scale = holder_scale
 				model_holder.position = Vector3(-(bounds.position.x + bounds.size.x * 0.5) * holder_scale.x, -bounds.position.y * holder_scale.y, -(bounds.position.z + bounds.size.z * 0.5) * holder_scale.z)
@@ -354,6 +359,9 @@ func _render_item(item: Item) -> Node3D:
 		material.albedo_color = _color_for_item(item)
 		mesh.material_override = material
 		object.add_child(mesh)
+	# Lighting items carry their own light, so it moves, rotates and is freed with the item.
+	if item.is_light():
+		object.add_child(_make_item_light(item, model_top))
 	add_child(object)
 	if item.placement_type == "wall":
 		var horizontal := (item.wall_origin.x + (item.wall_footprint.x - 1) * 0.5 + 0.5 - WALL_GRID_WIDTH / 2.0) * WALL_CELL_SIZE
@@ -385,6 +393,18 @@ func _render_item(item: Item) -> Node3D:
 				for z in range(footprint.y):
 					tabletop_heights[item.grid_origin.x + x][item.grid_origin.y + z] = rendered_surface_height
 	return object
+# A soft point light near the top of the lamp, using the item's radius and color.
+# Shadows are off on purpose: the light sits inside the lamp's own shade and would
+# otherwise be blocked by it.
+func _make_item_light(item: Item, model_height: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.name = "ItemLight"
+	light.omni_range = item.light_radius
+	light.light_color = item.light_color
+	light.light_energy = LIGHT_ENERGY
+	light.position = Vector3(0.0, model_height * 0.85, 0.0)
+	return light
+ 
 func _collect_model_bounds(node: Node3D, parent_transform: Transform3D, points: Array[Vector3]) -> void:
 	var node_transform := parent_transform * node.transform
 	if node is MeshInstance3D:
