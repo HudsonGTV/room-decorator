@@ -66,6 +66,9 @@ func resolve_game_ui() -> bool:
 
 # Print error msg if GameUI is not found
 func finish_setup() -> void:
+	# The shop launcher is only available in free decorating mode.
+	if not PlayerProperties.free_build_mode:
+		open_button.hide()
 	if not resolve_game_ui():
 		push_warning("ShopUI: GameUI not found. Assign Game UI in the Inspector.")
 		return

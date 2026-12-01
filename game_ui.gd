@@ -322,17 +322,17 @@ func create_ui() -> void:
 		timer_label = make_label("Time: 120s", 20)
 		top.add_child(timer_label)
 
-	# white rounded Comet Cash bar
-	var cash_panel = PanelContainer.new()
-	cash_panel.add_theme_stylebox_override("panel", make_style(CREAM, 18))
-	cash_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cash_panel.custom_minimum_size = Vector2(0, 40)
-	top.add_child(cash_panel)
+	# Comet Cash is only part of free decorating; level mode has its own progression.
+	if bool(get_tree().get_meta("free_decorate_demo", true)):
+		var cash_panel = PanelContainer.new()
+		cash_panel.add_theme_stylebox_override("panel", make_style(CREAM, 18))
+		cash_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cash_panel.custom_minimum_size = Vector2(0, 40)
+		top.add_child(cash_panel)
 
-	# balance text inside the white bar
-	balance_label = make_label("", 20)
-	balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cash_panel.add_child(balance_label)
+		balance_label = make_label("", 20)
+		balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cash_panel.add_child(balance_label)
 
 	# ====================== FURNITURE SELECTION BAR =================
 	# Bottom ivnentory: furniture cards and editing buttons.
@@ -512,6 +512,8 @@ func add_button(container: Container, label: String, action: Callable) -> Button
 
 # UPDATE BALANCE: display current player funds.
 func update_balance() -> void:
+	if balance_label == null:
+		return
 	balance_label.text = "Comet Cash: $%d" % PlayerProperties.balance
 	if selected_type_index >= 0:
 		select_type(selected_type_index)

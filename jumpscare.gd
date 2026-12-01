@@ -13,6 +13,8 @@ const CHOMP_STREAM: AudioStream = preload("res://Assets/chomp.mp3")
 var _elapsed := 0.0
 var _started := false
 var _visual_started := false
+var _whoosh_finished := false
+var _chomp_finished := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -24,6 +26,8 @@ func _ready() -> void:
 	chomp.process_mode = Node.PROCESS_MODE_ALWAYS
 	chomp.bus = "Master"
 	chomp.stream = CHOMP_STREAM
+	whoosh.finished.connect(_on_whoosh_finished)
+	chomp.finished.connect(_on_chomp_finished)
 
 func scare() -> void:
 	if _started:
@@ -36,6 +40,9 @@ func scare() -> void:
 	temoc.scale = Vector2.ONE
 	temoc.position = Vector2.ZERO
 	black.color.a = 0.0
+	_whoosh_finished = false
+	_chomp_finished = false
+	AudioManager.fade_gameplay_for_scare()
 	whoosh.stop()
 	whoosh.volume_db = 12.0
 	whoosh.play(0.0)
@@ -52,6 +59,18 @@ func _play_chomp_after_whoosh() -> void:
 	await get_tree().create_timer(0.4, true).timeout
 	if _started:
 		chomp.play(0.0)
+
+func _on_whoosh_finished() -> void:
+	_whoosh_finished = true
+	_restore_music_if_sounds_finished()
+
+func _on_chomp_finished() -> void:
+	_chomp_finished = true
+	_restore_music_if_sounds_finished()
+
+func _restore_music_if_sounds_finished() -> void:
+	if _whoosh_finished and _chomp_finished:
+		AudioManager.restore_gameplay_after_scare()
 
 func _process(delta: float) -> void:
 	if not _started or not _visual_started:

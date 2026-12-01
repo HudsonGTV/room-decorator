@@ -10,6 +10,7 @@ const SAGE := Color("#A6CE91")
 const FONT := preload("res://Assets/fonts/Fredoka/static/Fredoka-SemiBold.ttf")
 
 func _ready() -> void:
+	AudioManager.set_gameplay_mode(false)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_screen()
 

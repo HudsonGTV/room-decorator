@@ -8,6 +8,7 @@ func _ready():
 	if get_tree().has_meta("free_decorate_demo"):
 		get_tree().remove_meta("free_decorate_demo")
 	PlayerProperties.free_build_mode = free_decorate_demo
+	AudioManager.set_gameplay_mode(not free_decorate_demo)
 	if free_decorate_demo:
 		$Floor.initialize_grid()
 		$ObjectiveManager.reset_objectives()
