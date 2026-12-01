@@ -38,14 +38,22 @@ func show_winning_screen(message: String) -> void:
 	$Label.visible = false
 	$Label.offset_left = -500
 	$Label.offset_right = 500
-	$Label.offset_top = -60
-	$Label.offset_bottom = 60
+	$Label.offset_top = -120
+	$Label.offset_bottom = 0
 	$Label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var reward := _show_win_reward()
+	reward.visible = false
+	PlayerProperties.award_level_win()
 	var tween := create_tween()
 	tween.tween_property(color_rect, "modulate:a", 1.0, 1.0)
 	await tween.finished
 	$Label.visible = true
+	reward.visible = true
 	show_home_button(true)
+	var home_button := get_node_or_null("HomeButton") as Control
+	if home_button != null:
+		home_button.anchor_top = 0.74
+		home_button.anchor_bottom = 0.74
 
 func _add_end_button(button_name: String, caption: String, center_offset: Vector2, action: Callable) -> void:
 	if get_node_or_null(button_name) != null:
@@ -102,6 +110,38 @@ func _go_home() -> void:
 	await fade_from_black(0.4)
 	get_tree().change_scene_to_file(HOME_SCENE)
 	
+func _show_win_reward() -> Label:
+	var reward := get_node_or_null("WinReward") as Label
+	if reward == null:
+		reward = Label.new()
+		reward.name = "WinReward"
+		reward.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		reward.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		reward.anchor_left = 0.5
+		reward.anchor_right = 0.5
+		reward.anchor_top = 0.5
+		reward.anchor_bottom = 0.5
+		reward.offset_left = -200
+		reward.offset_right = 200
+		reward.offset_top = 8
+		reward.offset_bottom = 72
+		var settings := LabelSettings.new()
+		var font := load("res://Assets/fonts/Fredoka/static/Fredoka_Expanded-Medium.ttf")
+		if font is Font:
+			settings.font = font
+		settings.font_size = 48
+		settings.font_color = Color("#3DDC4A")
+		reward.label_settings = settings
+		add_child(reward)
+	reward.text = "+$%d" % int(PlayerProperties.LEVEL_WIN_REWARD)
+	return reward
+
+func _hide_win_reward() -> void:
+	var reward := get_node_or_null("WinReward")
+	if reward != null:
+		reward.visible = false
+
 func fade_to_black(duration: float = 0.5) -> void:
 	print("FADING!")
 	var tween := create_tween()
@@ -111,6 +151,7 @@ func fade_to_black(duration: float = 0.5) -> void:
 
 func fade_from_black(duration: float = 0.5) -> void:
 	$Label.visible=false
+	_hide_win_reward()
 	var tween := create_tween()
 	tween.tween_property(color_rect, "modulate:a", 0.0, duration)
 	await tween.finished

@@ -5,7 +5,9 @@ class_name PlayerProperties
 const DEBUG_SWITCH: bool = false
 
 const STARTING_BALANCE: float = 1000.0
+const LEVEL_WIN_REWARD: float = 50.0
 static var balance: float = STARTING_BALANCE
+static var earned_rewards: float = 0.0
 static var free_build_mode: bool = false
 
 # added dictionary to store furniture ids and qty
@@ -15,7 +17,11 @@ static func has_unlimited_inventory() -> bool:
 	return DEBUG_SWITCH or not free_build_mode
 
 static func reset_balance() -> void:
-	balance = STARTING_BALANCE
+	balance = STARTING_BALANCE + earned_rewards
+
+static func award_level_win() -> void:
+	earned_rewards += LEVEL_WIN_REWARD
+	balance += LEVEL_WIN_REWARD
 
 static func reset_inventory() -> void:
 	inventory.clear()
