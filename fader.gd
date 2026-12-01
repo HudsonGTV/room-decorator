@@ -7,6 +7,7 @@ const BUTTON_COLOR := Color("#A6CE91")
 const BUTTON_INK := Color("#493832")
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	color_rect.modulate.a = 0.0
 	
 func update_message(mesg:String) -> void:
@@ -83,6 +84,7 @@ func hide_restart_button() -> void:
 			button.queue_free()
 
 func _restart_current_level() -> void:
+	get_tree().paused = false
 	var scene := get_tree().current_scene
 	if scene != null and scene.has_method("restart_level"):
 		scene.restart_level()
@@ -93,6 +95,7 @@ func _finish_current_level() -> void:
 		scene.finish_level()
 
 func _go_home() -> void:
+	get_tree().paused = false
 	hide_restart_button()
 	await fade_from_black(0.4)
 	get_tree().change_scene_to_file(HOME_SCENE)

@@ -1,23 +1,35 @@
-[gd_scene format=3 uid="uid://cf7pi23iqusr4"]
+[gd_scene load_steps=3 format=3]
 
-[ext_resource type="Texture2D" uid="uid://g2dyk6gism4c" path="res://temoc.png" id="1_lc0cw"]
-[ext_resource type="Script" uid="uid://d0g1schqs3fa3" path="res://jumpscare.gd" id="2_dkw4f"]
+[ext_resource type="Texture2D" path="res://temoc.png" id="1_temoc"]
+[ext_resource type="Script" path="res://jumpscare.gd" id="2_script"]
 
-[node name="Jumpscare" type="TextureRect" unique_id=810269929]
-top_level = true
-z_index = 100
-z_as_relative = false
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -106.5
-offset_top = -105.0
-offset_right = 106.5
-offset_bottom = 105.0
+[node name="Jumpscare" type="CanvasLayer"]
+layer = 200
+script = ExtResource("2_script")
+
+[node name="Black" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="Temoc" type="TextureRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("1_temoc")
+expand_mode = 1
+stretch_mode = 5
 pivot_offset_ratio = Vector2(0.5, 0.5)
-texture = ExtResource("1_lc0cw")
-script = ExtResource("2_dkw4f")
+
+[node name="Whoosh" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+
+[node name="Chomp" type="AudioStreamPlayer" parent="."]
+process_mode = 3

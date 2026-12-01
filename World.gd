@@ -76,13 +76,21 @@ func _make_default_item(asset_name: String) -> Item:
 	
 	
 func defeated() -> void:
-	print("DEFEATED?")
+	if get_node_or_null("Jumpscare") != null:
+		return
+	var timer = get_node_or_null("ObjectiveManager/Timer")
+	if timer != null:
+		timer.stop()
+	if has_node("Camera3D"):
+		$Camera3D.input_enabled = false
 	var jump = jumpscare_scene.instantiate()
 	jump.name = "Jumpscare"
 	add_child(jump)
 	jump.scare()
+	get_tree().paused = true
 
 func restart_level() -> void:
+	get_tree().paused = false
 	Fader.hide_restart_button()
 	var jump = get_node_or_null("Jumpscare")
 	if jump != null:
