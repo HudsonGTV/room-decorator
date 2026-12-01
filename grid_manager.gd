@@ -9,6 +9,15 @@ const CELL_SIZE = 2.0
 
 var grid: Array = []
 var cubes: Array = []
+const WALL_CELL_SIZE := 0.5
+const WALL_GRID_WIDTH := int(GRID_SIZE * CELL_SIZE / WALL_CELL_SIZE)
+const WALL_HEIGHT_CELLS := 15 # The visible wall is approximately 7.6 m tall.
+const WALL_BACK := 0 # z = +room edge, horizontal axis is world X
+const WALL_WEST := 1 # x = -room edge, horizontal axis is world Z
+const WALL_BACK_YAW := 90.0 # Right/back wall: turn 90 degrees left from its base orientation.
+const WALL_WEST_YAW := 360.0 # Add 180 degrees to the previous left-wall orientation.
+var wall_grid: Array = []
+var wall_objects: Array = []
 
 # shared resources so every cube doesn't allocate its own mesh
 var _cube_mesh: BoxMesh
@@ -33,6 +42,25 @@ func reset_grid() -> void:
 
 # set grid to GRID_SIZE x GRID_SIZE filled with null
 func initialize_grid() -> void:
+	for side in wall_objects:
+		for row in side:
+			for object in row:
+				if is_instance_valid(object): object.queue_free()
+	wall_grid.clear()
+	wall_objects.clear()
+	for side in range(2):
+		var side_grid: Array = []
+		var side_objects: Array = []
+		for x in range(WALL_GRID_WIDTH):
+			var row: Array = []
+			var object_row: Array = []
+			for y in range(WALL_HEIGHT_CELLS):
+				row.append(null)
+				object_row.append(null)
+			side_grid.append(row)
+			side_objects.append(object_row)
+		wall_grid.append(side_grid)
+		wall_objects.append(side_objects)
 	for row in cubes:
 		for object in row:
 			if is_instance_valid(object):
@@ -76,6 +104,7 @@ func set_cell(world_pos: Vector3, item: Item) -> bool:
 	var origin := worldcoords_to_grid(world_pos)
 	if item == null or not can_place_item_at(origin, item):
 		return false
+	if item.placement_type == "wall": return false
 	item.grid_origin = origin
 	_write_footprint(origin, item)
 	_render_item(item)
@@ -126,6 +155,8 @@ func _render_item(item: Item) -> Node3D:
 	var object := Node3D.new()
 	var model: Node3D
 	var model_points: Array[Vector3] = []
+	var mounted_depth := 0.05
+	var mounted_height := 0.0
 	if item.model != null:
 		model = item.model.instantiate()
 		_collect_model_bounds(model, Transform3D.IDENTITY, model_points)
@@ -137,24 +168,34 @@ func _render_item(item: Item) -> Node3D:
 			# The model is scaled in its authored orientation, then the parent
 			# rotates it; use the unrotated allocation for X/Z fitting here.
 			var footprint := item.footprint_blocks
-			var fit_scale := minf(
-				footprint.x * CELL_SIZE / maxf(bounds.size.x, 0.001),
-				footprint.y * CELL_SIZE / maxf(bounds.size.z, 0.001)
-			)
-			if item.visual_height_blocks > 0.0:
-				fit_scale = minf(fit_scale, item.visual_height_blocks * CELL_SIZE / maxf(bounds.size.y, 0.001))
-			var holder_scale := Vector3.ONE * fit_scale * item.render_scale_multiplier
-			if item.stretch_width_to_footprint:
-				holder_scale = Vector3(footprint.x * CELL_SIZE / maxf(bounds.size.x, 0.001), CELL_SIZE, CELL_SIZE) * item.visual_axis_scale * item.render_scale_multiplier
-			var model_holder := Node3D.new()
-			model_holder.scale = holder_scale
-			model_holder.position = Vector3(
-				-(bounds.position.x + bounds.size.x * 0.5) * holder_scale.x,
-				-bounds.position.y * holder_scale.y,
-				-(bounds.position.z + bounds.size.z * 0.5) * holder_scale.z
-			)
-			object.add_child(model_holder)
-			model_holder.add_child(model)
+			if item.placement_type == "wall":
+				# One wall block is one existing 2 m room cell. Fit the model
+				# uniformly inside its footprint so the imported proportions stay intact.
+				var wall_size := Vector2(item.wall_footprint) * WALL_CELL_SIZE
+				var wall_scale := minf(wall_size.x / maxf(bounds.size.x, 0.001), wall_size.y / maxf(bounds.size.y, 0.001))
+				mounted_depth = bounds.size.x * wall_scale
+				mounted_height = bounds.size.y * wall_scale
+				var holder := Node3D.new()
+				holder.scale = Vector3.ONE * wall_scale
+				holder.position = Vector3(
+					-(bounds.position.x + bounds.size.x * 0.5) * holder.scale.x,
+					-(bounds.position.y + bounds.size.y * 0.5) * holder.scale.y,
+					-(bounds.position.z + bounds.size.z * 0.5) * holder.scale.z
+				)
+				object.add_child(holder)
+				holder.add_child(model)
+			else:
+				var fit_scale := minf(footprint.x * CELL_SIZE / maxf(bounds.size.x, 0.001), footprint.y * CELL_SIZE / maxf(bounds.size.z, 0.001))
+				if item.visual_height_blocks > 0.0:
+					fit_scale = minf(fit_scale, item.visual_height_blocks * CELL_SIZE / maxf(bounds.size.y, 0.001))
+				var holder_scale := Vector3.ONE * fit_scale * item.render_scale_multiplier
+				if item.stretch_width_to_footprint:
+					holder_scale = Vector3(footprint.x * CELL_SIZE / maxf(bounds.size.x, 0.001), CELL_SIZE, CELL_SIZE) * item.visual_axis_scale * item.render_scale_multiplier
+				var model_holder := Node3D.new()
+				model_holder.scale = holder_scale
+				model_holder.position = Vector3(-(bounds.position.x + bounds.size.x * 0.5) * holder_scale.x, -bounds.position.y * holder_scale.y, -(bounds.position.z + bounds.size.z * 0.5) * holder_scale.z)
+				object.add_child(model_holder)
+				model_holder.add_child(model)
 		else:
 			object.add_child(model)
 	else:
@@ -166,12 +207,24 @@ func _render_item(item: Item) -> Node3D:
 		mesh.material_override = material
 		object.add_child(mesh)
 	add_child(object)
-	object.position = get_footprint_center(item.grid_origin, item)
-	object.position.y += item.floor_contact_offset
-	object.rotation_degrees.y = -(item.direction - Item.SOUTH) * 90.0
-	cubes[item.grid_origin.x][item.grid_origin.y] = object
+	if item.placement_type == "wall":
+		var horizontal := (item.wall_origin.x + (item.wall_footprint.x - 1) * 0.5 + 0.5 - WALL_GRID_WIDTH / 2.0) * WALL_CELL_SIZE
+		var vertical := (item.wall_origin.y + (item.wall_footprint.y - 1) * 0.5 + 0.5) * WALL_CELL_SIZE
+		if item.wall_vertical_alignment == "bottom" and mounted_height > 0.0:
+			vertical = item.wall_origin.y * WALL_CELL_SIZE + mounted_height * 0.5
+		if item.wall_side == WALL_BACK:
+			object.position = Vector3(horizontal, vertical, GRID_SIZE * CELL_SIZE / 2.0 - mounted_depth * 0.5)
+			object.rotation_degrees.y = WALL_BACK_YAW
+		else:
+			object.position = Vector3(-GRID_SIZE * CELL_SIZE / 2.0 + mounted_depth * 0.5, vertical, -horizontal)
+			object.rotation_degrees.y = WALL_WEST_YAW
+		wall_objects[item.wall_side][item.wall_origin.x][item.wall_origin.y] = object
+	else:
+		object.position = get_footprint_center(item.grid_origin, item)
+		object.position.y += item.floor_contact_offset
+		object.rotation_degrees.y = -(item.direction - Item.SOUTH) * 90.0
+		cubes[item.grid_origin.x][item.grid_origin.y] = object
 	return object
-
 func _collect_model_bounds(node: Node3D, parent_transform: Transform3D, points: Array[Vector3]) -> void:
 	var node_transform := parent_transform * node.transform
 	if node is MeshInstance3D:
@@ -185,6 +238,12 @@ func _collect_model_bounds(node: Node3D, parent_transform: Transform3D, points: 
 			_collect_model_bounds(child, node_transform, points)
 
 func _remove_rendered_item(item: Item) -> void:
+	if item.placement_type == "wall":
+		if item.wall_side >= 0 and item.wall_side < wall_objects.size() and item.wall_origin.x >= 0 and item.wall_origin.x < WALL_GRID_WIDTH and item.wall_origin.y >= 0 and item.wall_origin.y < WALL_HEIGHT_CELLS:
+			var wall_object: Node3D = wall_objects[item.wall_side][item.wall_origin.x][item.wall_origin.y]
+			if is_instance_valid(wall_object): wall_object.queue_free()
+			wall_objects[item.wall_side][item.wall_origin.x][item.wall_origin.y] = null
+		return
 	var origin := item.grid_origin
 	if is_valid_cell(origin):
 		var object: Node3D = cubes[origin.x][origin.y]
@@ -203,6 +262,60 @@ func unset_cell(world_pos: Vector3) -> Item:
 	removed.grid_origin = Vector2i(-1, -1)
 	grid_changed.emit(grid)
 	return removed
+
+func is_valid_wall_origin(origin: Vector2i, item: Item) -> bool:
+	if item == null: return false
+	var size := item.wall_footprint
+	return origin.x >= 0 and origin.y >= 0 and origin.x + size.x <= WALL_GRID_WIDTH and origin.y + size.y <= WALL_HEIGHT_CELLS
+
+func can_place_wall_item(side: int, origin: Vector2i, item: Item, ignore_item: Item = null) -> bool:
+	if side < 0 or side >= wall_grid.size() or item == null or item.placement_type != "wall" or not is_valid_wall_origin(origin, item): return false
+	for x in range(item.wall_footprint.x):
+		for y in range(item.wall_footprint.y):
+			var occupant: Item = wall_grid[side][origin.x + x][origin.y + y]
+			if occupant != null and occupant != ignore_item: return false
+	return true
+
+func set_wall_item(side: int, origin: Vector2i, item: Item) -> bool:
+	if not can_place_wall_item(side, origin, item): return false
+	item.wall_side = side
+	item.wall_origin = origin
+	for x in range(item.wall_footprint.x):
+		for y in range(item.wall_footprint.y): wall_grid[side][origin.x + x][origin.y + y] = item
+	_render_item(item)
+	grid_changed.emit(grid)
+	return true
+
+func get_wall_item(side: int, cell: Vector2i) -> Item:
+	if side < 0 or side >= wall_grid.size() or cell.x < 0 or cell.x >= WALL_GRID_WIDTH or cell.y < 0 or cell.y >= WALL_HEIGHT_CELLS: return null
+	return wall_grid[side][cell.x][cell.y]
+
+func move_wall_item(item: Item, side: int, origin: Vector2i) -> bool:
+	if item == null or item.placement_type != "wall" or not can_place_wall_item(side, origin, item, item): return false
+	var old_side := item.wall_side
+	var old_origin := item.wall_origin
+	var old_object: Node3D = wall_objects[old_side][old_origin.x][old_origin.y]
+	for x in range(item.wall_footprint.x):
+		for y in range(item.wall_footprint.y):
+			wall_grid[old_side][old_origin.x + x][old_origin.y + y] = null
+	item.wall_side = side
+	item.wall_origin = origin
+	for x in range(item.wall_footprint.x):
+		for y in range(item.wall_footprint.y): wall_grid[side][origin.x + x][origin.y + y] = item
+	if is_instance_valid(old_object): old_object.queue_free()
+	_render_item(item)
+	grid_changed.emit(grid)
+	return true
+
+func unset_wall_item(item: Item) -> Item:
+	if item == null or item.placement_type != "wall": return null
+	_remove_rendered_item(item)
+	for x in range(item.wall_footprint.x):
+		for y in range(item.wall_footprint.y): wall_grid[item.wall_side][item.wall_origin.x + x][item.wall_origin.y + y] = null
+	item.wall_side = -1
+	item.wall_origin = Vector2i(-1, -1)
+	grid_changed.emit(grid)
+	return item
 
 func get_cell(world_pos: Vector3) -> Item:
 	var cell := worldcoords_to_grid(world_pos)

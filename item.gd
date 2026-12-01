@@ -18,6 +18,13 @@ enum { NORTH, EAST, SOUTH, WEST }
 @export var visual_axis_scale: Vector3 = Vector3.ONE
 @export var render_scale_multiplier: float = 1.0
 @export var floor_contact_offset: float = 0.0
+@export var placement_type: String = "floor"
+@export var wall_footprint: Vector2i = Vector2i.ONE
+@export var wall_vertical_alignment: String = "center"
+
+# A wall item uses (along-wall cell, height cell) and one of the room's two walls.
+var wall_side: int = -1
+var wall_origin: Vector2i = Vector2i(-1, -1)
 
 # Origin cell of a placed item. All cells under the footprint share this item.
 var grid_origin: Vector2i = Vector2i(-1, -1)
@@ -58,6 +65,20 @@ const ASSET_FOOTPRINTS := {
 	"TinytLiving_MiracleMirror": Vector2i(1, 1),
 	"VerticalMiniGarden": Vector2i(1, 1),
 }
+
+const WALL_PLACEABLE_ASSETS := ["JustALittlePeek", "SimpleandCleanArt", "TinytLiving_MiracleMirror", "TieredShelf"]
+
+static func placement_type_for_asset(asset_name: String) -> String:
+	return "wall" if WALL_PLACEABLE_ASSETS.has(asset_name) else "floor"
+
+static func wall_footprint_for_asset(asset_name: String) -> Vector2i:
+	match asset_name:
+		"JustALittlePeek": return Vector2i(4, 8) # 1 block wide, 2 blocks tall.
+		"SimpleandCleanArt", "TinytLiving_MiracleMirror", "TieredShelf": return Vector2i(4, 4)
+	return Vector2i.ONE
+
+static func wall_vertical_alignment_for_asset(asset_name: String) -> String:
+	return "bottom" if asset_name == "JustALittlePeek" else "center"
 
 static func footprint_for_asset(asset_name: String) -> Vector2i:
 	return ASSET_FOOTPRINTS.get(asset_name, Vector2i.ONE)

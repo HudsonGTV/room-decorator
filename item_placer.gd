@@ -18,6 +18,12 @@ var preview_valid_material: StandardMaterial3D
 var preview_invalid_material: StandardMaterial3D
 signal state_changed
 signal message_changed(message: String)
+signal selection_changed(item: Item)
+var dragged_wall_item: Item
+var selected_wall_item: Item
+var drag_wall_side := -1
+var drag_wall_origin := Vector2i(-1, -1)
+var drag_wall_offset := Vector2i.ZERO
 
 # grid dimensions
 var grid_half_size = grid_manager.GRID_SIZE * grid_manager.CELL_SIZE / 2.0
@@ -41,7 +47,8 @@ func choose_item(item: Item) -> void:
 	# choose item --> ready to place!
 	selected_item = item.duplicate() as Item
 	clear_selection()
-	show_message("Click the floor to place " + item.name)
+	selection_changed.emit(selected_item)
+	show_message("Move " + item.name + " to a wall to place it." if item.placement_type == "wall" else "Click the floor to place " + item.name)
 	
 # validation and coordination function to ensure grid, input, and mouse clicks/keystrokes are valid and invoke the righ fxns
 # INPUT HANDLING: MOUSE CLICKS, KEY STROKES
@@ -60,25 +67,28 @@ func _unhandled_input(event: InputEvent) -> void:
 				finish_drag()
 		# Right click = remove
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			remove_cube(event.position)
+			if _wall_hit(event.position) != null: remove_wall_at(event.position)
+			else: remove_cube(event.position)
 	# Mouse movement updates either the live move preview or the selected item preview.
 	elif event is InputEventMouseMotion:
 		if dragging:
 			drag_item(event.position)
 		elif selected_item != null:
-			_update_preview_from_mouse(event.position, selected_item)
+			if selected_item.placement_type == "wall": _update_wall_preview(event.position, selected_item)
+			else: _update_preview_from_mouse(event.position, selected_item)
 	# Handle keystrokes
 	elif event is InputEventKey:
 		if not event.pressed or event.echo:
 			return
 		match event.keycode:
 			KEY_R:
-				rotate_selected()
+				if dragged_wall_item == null and (selected_item == null or selected_item.placement_type != "wall"): rotate_selected()
 			KEY_DELETE:
 				delete_selected()
 			KEY_ESCAPE:
 				selected_item = null
 				clear_selection()
+				selection_changed.emit(null)
 				show_message("Choose furniture to begin.")
 
 # Handle dragging boolean when no mouse is clicked
@@ -104,23 +114,115 @@ func get_grid_location(mouse_position: Vector2):
 	
 	return grid_manager.grid_to_worldcoords(cell)
 
+func _wall_hit(mouse_position: Vector2):
+	var ray_origin := project_ray_origin(mouse_position)
+	var ray_direction := project_ray_normal(mouse_position)
+	var candidates: Array = []
+	var half_room := float(GridManager.GRID_SIZE * GridManager.CELL_SIZE) / 2.0
+	var back_hit = Plane(Vector3.BACK, half_room).intersects_ray(ray_origin, ray_direction)
+	if back_hit != null and back_hit.y >= 0.0 and back_hit.y <= GridManager.WALL_HEIGHT_CELLS * GridManager.WALL_CELL_SIZE and absf(back_hit.x) <= half_room:
+		candidates.append({"distance": ray_origin.distance_to(back_hit), "side": GridManager.WALL_BACK, "horizontal": back_hit.x, "vertical": back_hit.y})
+	var west_hit = Plane(Vector3.RIGHT, -half_room).intersects_ray(ray_origin, ray_direction)
+	if west_hit != null and west_hit.y >= 0.0 and west_hit.y <= GridManager.WALL_HEIGHT_CELLS * GridManager.WALL_CELL_SIZE and absf(west_hit.z) <= half_room:
+		candidates.append({"distance": ray_origin.distance_to(west_hit), "side": GridManager.WALL_WEST, "horizontal": -west_hit.z, "vertical": west_hit.y})
+	if candidates.is_empty(): return null
+	candidates.sort_custom(func(a, b): return a.distance < b.distance)
+	var hit: Dictionary = candidates[0]
+	return {"side": hit.side, "origin": Vector2i(floori(hit.horizontal / GridManager.WALL_CELL_SIZE + GridManager.WALL_GRID_WIDTH / 2.0), floori(hit.vertical / GridManager.WALL_CELL_SIZE))}
+
+func _wall_snap_origin(raw_origin: Vector2i, item: Item) -> Vector2i:
+	return Vector2i(
+		clampi(raw_origin.x, 0, GridManager.WALL_GRID_WIDTH - item.wall_footprint.x),
+		clampi(raw_origin.y, 0, GridManager.WALL_HEIGHT_CELLS - item.wall_footprint.y)
+	)
+
+func _update_wall_preview(mouse_position: Vector2, item: Item, origin_override: Vector2i = Vector2i(-1, -1)) -> void:
+	var hit = _wall_hit(mouse_position)
+	if hit == null:
+		selection_marker.hide()
+		return
+	var origin := _wall_snap_origin(hit.origin, item) if origin_override.x < 0 else origin_override
+	preview_valid = grid_manager.can_place_wall_item(hit.side, origin, item, item if item.wall_side >= 0 else null)
+	selection_marker.material_override = preview_valid_material if preview_valid else preview_invalid_material
+	var size := Vector2(item.wall_footprint) * GridManager.WALL_CELL_SIZE
+	var along := (origin.x + item.wall_footprint.x * 0.5 - GridManager.WALL_GRID_WIDTH / 2.0) * GridManager.WALL_CELL_SIZE
+	var height := (origin.y + item.wall_footprint.y * 0.5) * GridManager.WALL_CELL_SIZE
+	var box := selection_marker.mesh as BoxMesh
+	if hit.side == GridManager.WALL_BACK:
+		box.size = Vector3(size.x - 0.08, size.y - 0.08, 0.03)
+		selection_marker.position = Vector3(along, height, GridManager.GRID_SIZE * GridManager.CELL_SIZE / 2.0 - 0.01)
+	else:
+		box.size = Vector3(0.03, size.y - 0.08, size.x - 0.08)
+		selection_marker.position = Vector3(-GridManager.GRID_SIZE * GridManager.CELL_SIZE / 2.0 + 0.01, height, -along)
+	selection_marker.show()
+
+func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
+	if PlayerProperties.get_quantity(item.id) <= 0:
+		show_message("Purchase this furniture first!")
+		return
+	var placed := item.duplicate() as Item
+	if not grid_manager.set_wall_item(side, origin, placed):
+		show_message("That wall position is occupied or outside the wall.")
+		return
+	if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[item.id] -= 1
+	selected_item = null
+	selected_wall_item = placed
+	selection_changed.emit(placed)
+	state_changed.emit()
+	show_message("Placed: " + placed.name)
+
+func remove_wall_at(mouse_position: Vector2) -> void:
+	var hit = _wall_hit(mouse_position)
+	if hit == null: return
+	var removed := grid_manager.get_wall_item(hit.side, hit.origin)
+	if removed == null: return
+	grid_manager.unset_wall_item(removed)
+	selected_wall_item = null
+	if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[removed.id] = PlayerProperties.inventory.get(removed.id, 0) + 1
+	selection_changed.emit(null)
+	state_changed.emit()
+	show_message("Removed: " + removed.name)
+
 # INPUT HANDLING: LEFT CLICK
 # Flow: is cell occupied?
 # yes: select existing furniture and drag, rotate, or delete
 # no: place inventory item if selected, display model, deduct money
 func handle_left_click(mouse_position: Vector2) -> void:
+	var wall_hit = _wall_hit(mouse_position)
+	if wall_hit != null:
+		var wall_item := grid_manager.get_wall_item(wall_hit.side, wall_hit.origin)
+		if wall_item != null:
+			selected_item = null
+			selected_wall_item = wall_item
+			dragged_wall_item = wall_item
+			dragged_item = wall_item
+			drag_wall_side = wall_item.wall_side
+			drag_wall_origin = wall_item.wall_origin
+			drag_wall_offset = wall_hit.origin - wall_item.wall_origin
+			dragging = true
+			selection_changed.emit(wall_item)
+			show_message("Selected: " + wall_item.name)
+			return
+		if selected_item != null and selected_item.placement_type == "wall":
+			place_wall_item(wall_hit.side, _wall_snap_origin(wall_hit.origin, selected_item), selected_item)
+			return
+	if selected_item != null and selected_item.placement_type == "wall":
+		return
 	# get location of mouse click
 	var location = get_grid_location(mouse_position)
 
 	# handle out of bounds clicks
 	if location == null:
 		clear_selection()
+		selection_changed.emit(null)
 		return
 
 	# select obj on cell if clicked
 	var existing_item = grid_manager.get_cell(location)
 	if existing_item != null:
 		selected_item = null
+		selected_wall_item = null
+		selection_changed.emit(existing_item)
 		var clicked_cell := grid_manager.worldcoords_to_grid(location)
 		selected_cell = existing_item.grid_origin
 		dragged_item = existing_item
@@ -133,6 +235,7 @@ func handle_left_click(mouse_position: Vector2) -> void:
 		place_cube(mouse_position, selected_item)
 	else:
 		clear_selection()
+		selection_changed.emit(null)
 
 # PLACE FURNITURE AND CALCULATE BUDGET
 func place_cube(mouse_position: Vector2, item: Item) -> void:
@@ -172,6 +275,15 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 
 # DRAG STATE
 func drag_item(mouse_position: Vector2) -> void:
+	if dragged_wall_item != null:
+		var wall_hit = _wall_hit(mouse_position)
+		if wall_hit == null:
+			selection_marker.hide()
+			return
+		drag_wall_side = wall_hit.side
+		drag_wall_origin = _wall_snap_origin(wall_hit.origin - drag_wall_offset, dragged_wall_item)
+		_update_wall_preview(mouse_position, dragged_wall_item, drag_wall_origin)
+		return
 	var location = get_grid_location(mouse_position)
 	if location == null:
 		selection_marker.hide()
@@ -184,6 +296,15 @@ func finish_drag() -> void:
 	if not dragging:
 		return
 	dragging = false
+	if dragged_wall_item != null:
+		if grid_manager.move_wall_item(dragged_wall_item, drag_wall_side, drag_wall_origin):
+			show_message("Moved: " + dragged_wall_item.name)
+		else:
+			show_message("That wall position is occupied or outside the wall.")
+		dragged_wall_item = null
+		dragged_item = null
+		update_selection_marker()
+		return
 	if dragged_item != null and grid_manager.is_valid_cell(drag_target_cell):
 		if grid_manager.move_item(selected_cell, drag_target_cell):
 			selected_cell = drag_target_cell
@@ -196,6 +317,10 @@ func finish_drag() -> void:
 func rotate_selected() -> void:
 	if not input_enabled or grid_manager == null:
 		return
+	if dragged_wall_item != null: return
+	if selected_wall_item != null: return
+	if selected_item != null and selected_item.placement_type == "wall": return
+	if grid_manager.is_valid_cell(selected_cell) and grid_manager.grid[selected_cell.x][selected_cell.y] != null and grid_manager.grid[selected_cell.x][selected_cell.y].placement_type == "wall": return
 	if selected_item != null:
 		selected_item.direction = (selected_item.direction + 1) % 4
 		_update_preview_from_mouse(get_viewport().get_mouse_position(), selected_item)
@@ -247,6 +372,16 @@ func remove_at(location: Vector3) -> void:
 
 func delete_selected() -> void:
 	if not input_enabled or grid_manager == null:
+		return
+	if dragged_wall_item != null or selected_wall_item != null:
+		var wall_item := dragged_wall_item if dragged_wall_item != null else selected_wall_item
+		grid_manager.unset_wall_item(wall_item)
+		if not PlayerProperties.DEBUG_SWITCH: PlayerProperties.inventory[wall_item.id] = PlayerProperties.inventory.get(wall_item.id, 0) + 1
+		dragged_wall_item = null
+		selected_wall_item = null
+		clear_selection()
+		state_changed.emit()
+		selection_changed.emit(null)
 		return
 	if not grid_manager.is_valid_cell(selected_cell):
 		show_message("Select furniture first.")
@@ -319,6 +454,8 @@ func clear_selection() -> void:
 	selected_cell = Vector2i(-1, -1)
 	dragging = false
 	dragged_item = null
+	dragged_wall_item = null
+	selected_wall_item = null
 	if is_instance_valid(selection_marker):
 		selection_marker.hide()
 

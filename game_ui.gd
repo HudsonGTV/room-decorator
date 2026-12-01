@@ -216,6 +216,9 @@ func create_catalog() -> void:
 		furniture.visual_axis_scale = Item.visual_scale_for_asset(item_name)
 		furniture.render_scale_multiplier = Item.render_scale_for_asset(item_name)
 		furniture.floor_contact_offset = Item.floor_offset_for_asset(item_name)
+		furniture.placement_type = Item.placement_type_for_asset(item_name)
+		furniture.wall_footprint = Item.wall_footprint_for_asset(item_name)
+		furniture.wall_vertical_alignment = Item.wall_vertical_alignment_for_asset(item_name)
 		# append item to category
 		item_type.add_variant(furniture)
 		
@@ -386,7 +389,11 @@ func create_ui() -> void:
 	toolbar.add_child(catalog_title)
 	
 	# add buttons to bottom inventory
-	style_button(add_button(toolbar, "Rotate", placer.rotate_selected), TEAL)
+	var rotate_button := add_button(toolbar, "Rotate", placer.rotate_selected)
+	placer.selection_changed.connect(func(item: Item):
+		rotate_button.visible = item == null or item.placement_type != "wall"
+	)
+	style_button(rotate_button, TEAL)
 	style_button(add_button(toolbar, "Delete", placer.delete_selected), ROSE)
 	if use_simple_challenge:
 		style_button(add_button(toolbar, "Start / Restart", start_game), SAGE)
@@ -428,7 +435,7 @@ func create_ui() -> void:
 	# Status feedback and keyboard controls
 	status_label = make_label("Choose furniture to begin.", 15)
 	# column.add_child(status_label)
-	var help = make_label("Drag near the base to move | R: rotate | Delete: remove | Esc: cancel", 13)
+	var help = make_label("Drag to move | R: rotate floor items | Delete: remove | Esc: cancel", 13)
 	# column.add_child(help)
 
 	# Only create backup objective labels if the backup challenge is enabled
