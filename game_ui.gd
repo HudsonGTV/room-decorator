@@ -1,7 +1,7 @@
 # Draws the game interface above the 3D room.
 class_name GameUI
 extends CanvasLayer
-
+ 
 # ================== LUCIE'S CHANGE ==========================
 # Create a class to hold furniture variations
 class ItemType:
@@ -15,7 +15,7 @@ class ItemType:
 	func add_variant(item: Item) -> void:
 		items.append(item)
 # ================== END CHANGE ==============================
-
+ 
 # Connect camera w furniture scenes
 @export var placer: ItemPlacer
 @export var bed_model: PackedScene
@@ -24,7 +24,7 @@ class ItemType:
 @export var lamp_model: PackedScene
 @export var coffee_table_model: PackedScene
 @export var armchair_model: PackedScene
-
+ 
 # furniture icons for inventory
 @export var bed_icon: Texture2D
 @export var desk_icon: Texture2D
@@ -33,8 +33,8 @@ class ItemType:
 @export var coffee_table_icon: Texture2D
 @export var armchair_icon: Texture2D
 @export var ui_font: Font
-
-
+ 
+ 
 # COLOR PALETTE!! utd-cutesy themed
 const PEACH = Color("#FFC978")
 const PINK = Color("#F9DEDE")
@@ -44,21 +44,21 @@ const TEAL = Color("#76C8C4")
 const ROSE = Color("#E6A0AA")
 const INK = Color("#634039")
 const HOME_SCENE := "res://title_screen.tscn"
-
+ 
 # ============ CHANGE THIS ===================
 # TEMPORARY, TURN ON AFTER INTEGREATING ObjectiveManager.
 @export var use_simple_challenge: bool = false			# this is a temporary variable referring to turning on/off objectives
-
+ 
 # Backup challenge settings (seconds and required furniture IDs).
 # OBJETIVE UI STATS FOR DISPLAY
 const GAME_DURATION = 120.0
 const REQUIRED_ITEMS = {1: "Bed", 2: "Desk", 3: "Chair"}
 # ============ END CHANGE THIS ===================
-
+ 
 # Track current challenge state
 var time_left: float = GAME_DURATION
 var game_running: bool = false
-
+ 
 # Furniture available for purchase
 # var catalog: Array[Item] = []
 # ======================== LUCIE's CHANGE ========================
@@ -67,14 +67,14 @@ var item_types: Array[ItemType] = []
 var furniture_row: HBoxContainer
 var selected_type_index: int = -1
 # ======================== END CHANGE ============================
-
+ 
 # References to labels so they can be updated after creation
 var balance_label: Label
 var status_label: Label
 var timer_label: Label
 var objectives_label: Label
 var result_label: Label
-
+ 
 # SETUP: build the interface and connect backend signals.
 func _ready() -> void:
 	# Stop setup early if required scene references are missing
@@ -98,13 +98,13 @@ func _ready() -> void:
 		placer.input_enabled = false
 		timer_label.text = "Time: 120s"
 		result_label.text = "Press Start to begin."
-
+ 
 # ======== READ ITEM FROM FILE AND CLASSIFY FURNITURE TYPE BASED ON NAME ==============
-
+ 
 # Funiture path and dictionary of category keywords
 const FURNITURE_PATH = "res://Assets/dorm_furniture_models/"
 const ICON_PATH = "res://Assets/icons/"
-
+ 
 const CATEGORY_KEYWORDS = {
 	"Lighting": ["lamp", "lightfixture"],
 	"Bed": ["bed"],
@@ -123,7 +123,7 @@ const CATEGORY_KEYWORDS = {
 	"Console": ["console"],
 }
 # ===========================================================
-
+ 
 # Helper function to identify item category
 static func get_category(file_name: String) -> String:
 	var normalized = file_name.to_lower()
@@ -137,7 +137,7 @@ static func get_category(file_name: String) -> String:
 				
 	# Unidentifiable items
 	return "What-is-it"
-
+ 
 # Helper fucntion to find or create categories
 func get_or_create_type(category: String) -> ItemType:
 	# check if category alredy exists
@@ -151,7 +151,7 @@ func get_or_create_type(category: String) -> ItemType:
 	# append newly found type to array of item types (categories)
 	item_types.append(new_type)
 	return new_type
-
+ 
 # Pricing for each category (for the ssake of simplicity, all variations
 # belonging to the same category will share the same price
 const CATEGORY_PRICES = {
@@ -171,6 +171,46 @@ const CATEGORY_PRICES = {
 	"Plant": 40,
 	"Console": 50,
 }
+ 
+# ======================= WALLPAPER CATEGORY =======================
+# Each wallpaper is a purchasable wall color with its own price. Unlike furniture
+# it is bought once and then can be applied as often as the player likes.
+const WALLPAPER_ID_START := 1000	# furniture ids start at 7; keep these well clear
+const WALLPAPERS := [
+	{"name": "Cloud White", "color": "#F6F3EE", "price": 15},
+	{"name": "Blush Pink", "color": "#F4C6CF", "price": 20},
+	{"name": "Peach Cream", "color": "#FFDDB8", "price": 20},
+	{"name": "Butter Yellow", "color": "#FFF1A8", "price": 20},
+	{"name": "Sage Green", "color": "#BFDDB0", "price": 25},
+	{"name": "Mint", "color": "#BEEAD8", "price": 25},
+	{"name": "Sky Blue", "color": "#B9DAF2", "price": 25},
+	{"name": "Lavender", "color": "#D9C8F0", "price": 25},
+	{"name": "Terracotta", "color": "#D98B6A", "price": 35},
+	{"name": "Navy", "color": "#3F5A85", "price": 40},
+	{"name": "Charcoal", "color": "#555A63", "price": 40},
+	{"name": "Comet Orange", "color": "#E87500", "price": 50},
+	{"name": "Temoc Green", "color": "#154734", "price": 50},
+]
+ 
+# Small solid-color picture used as the wallpaper's shop/build thumbnail.
+static func make_swatch(color: Color) -> ImageTexture:
+	var image := Image.create(128, 96, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	return ImageTexture.create_from_image(image)
+ 
+# Adds the "Wallpaper" category and one Item per color.
+func add_wallpaper_catalog() -> void:
+	var item_type := get_or_create_type(Item.WALLPAPER_TYPE)
+	var next_id := WALLPAPER_ID_START
+	for entry in WALLPAPERS:
+		var color := Color.html(entry["color"])
+		# No model: the swatch thumbnail is all a wallpaper needs.
+		var wallpaper := Item.new(entry["name"], float(entry["price"]), "NEW", color.to_html(false), next_id, null, Item.WALLPAPER_TYPE)
+		wallpaper.thumbnail = make_swatch(color)
+		item_type.add_variant(wallpaper)
+		next_id += 1
+# ==================================================================
+ 
 # CREATE FURNITURE CATALOG: name, price, condition, color, ID, model.
 func create_catalog() -> void:
 	item_types.clear()
@@ -226,8 +266,9 @@ func create_catalog() -> void:
 		# automatically increment id by 1
 		next_id += 1
 		print("Added ", item_name, " to ", category)
-		
-
+	
+	# Wallpaper colors live in their own category, after all furniture.
+	add_wallpaper_catalog()
 		
 # This function executes when a player clicks a category button
 func select_type(index: int) -> void:
@@ -237,6 +278,11 @@ func select_type(index: int) -> void:
 	for child in furniture_row.get_children():
 		furniture_row.remove_child(child)
 		child.queue_free()
+	
+	# Wallpaper swatches behave differently from furniture (they paint the walls)
+	if category.name == Item.WALLPAPER_TYPE:
+		show_wallpapers(category)
+		return
 	
 	# display every furniture vasriant
 	for item in category.items:
@@ -267,20 +313,80 @@ func select_type(index: int) -> void:
 		# change color on tabs where the funiture is not available
 		button.add_theme_stylebox_override("disabled", make_style(Color("#D5C5BA")))
 		button.add_theme_color_override("font_disabled_color", Color("#806D62"))
-
+ 
 		furniture_row.add_child(button)
 		button.pressed.connect(preview_item.bind(item))
-
+ 
 # shop.ui will call this  function when the player click "Yes"
 # when they buy an item
 func purchase_item(item: Item) -> bool:
 	if not PlayerProperties.purchase_item(item):
 		return false
-
+ 
 	AudioManager.play_buy_sfx()
 	update_balance()
 	return true
-
+ 
+# Fill the bottom bar with wallpaper swatches: the free original walls first,
+# then every color (clickable once purchased).
+func show_wallpapers(category: ItemType) -> void:
+	var walls := placer.grid_manager
+	var applied := walls.get_wall_color_html()
+	
+	add_wallpaper_button(make_swatch(walls.get_default_wall_color()), "Applied" if applied == "" else "Original",
+			"Original walls (free)", true, applied == "", func(): remove_wallpaper())
+	
+	for item in category.items:
+		var owned := PlayerProperties.get_quantity(item.id) > 0
+		var is_applied := applied == item.color
+		var label := "Applied" if is_applied else ("Apply" if owned else "Not available")
+		add_wallpaper_button(item.thumbnail, label, "%s ($%d)" % [item.name, int(item.price)],
+				owned, is_applied, apply_wallpaper.bind(item))
+ 
+# One swatch tile in the wallpaper row (styled like the furniture tiles).
+func add_wallpaper_button(icon: Texture2D, label: String, tooltip: String, enabled: bool, highlighted: bool, on_press: Callable) -> void:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(110, 100)
+	button.icon = icon
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.text = label
+	button.tooltip_text = tooltip
+	button.disabled = not enabled
+	style_button(button, SAGE if highlighted else CREAM)
+	button.add_theme_stylebox_override("disabled", make_style(Color("#D5C5BA")))
+	button.add_theme_color_override("font_disabled_color", Color("#806D62"))
+	furniture_row.add_child(button)
+	button.pressed.connect(on_press)
+ 
+# Paint the room's walls with a purchased wallpaper.
+func apply_wallpaper(item: Item) -> void:
+	if not PlayerProperties.has_unlimited_inventory() and PlayerProperties.get_quantity(item.id) <= 0:
+		update_message("Purchase this wallpaper in the Shop first!")
+		return
+	_drop_furniture_selection()
+	AudioManager.play_ui_button_sfx()
+	placer.grid_manager.set_wall_color(Color.html(item.color))
+	update_message("Wallpaper: " + item.name)
+	if selected_type_index >= 0:
+		select_type(selected_type_index)
+ 
+# Back to the original walls (free).
+func remove_wallpaper() -> void:
+	_drop_furniture_selection()
+	AudioManager.play_ui_button_sfx()
+	placer.grid_manager.reset_wall_color()
+	update_message("Original walls restored.")
+	if selected_type_index >= 0:
+		select_type(selected_type_index)
+ 
+# Picking a wallpaper shouldn't leave furniture armed for placement.
+func _drop_furniture_selection() -> void:
+	placer.selected_item = null
+	placer.clear_selection()
+	placer.selection_changed.emit(null)
+ 
 func preview_item(item: Item) -> void:
 	if not PlayerProperties.has_unlimited_inventory() and PlayerProperties.get_quantity(item.id) <= 0:
 		update_message("Purchase this furniture in the Shop first!")
@@ -299,12 +405,12 @@ func create_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	
 	root.theme = Theme.new()
-
+ 
 	# font
 	if ui_font != null:
 		root.theme.default_font = ui_font
 	root.theme.default_font_size = 16
-
+ 
 	# top header: title, optional challenge timer and Comet Cash.
 	var top = HBoxContainer.new()
 	root.add_child(top)
@@ -315,17 +421,17 @@ func create_ui() -> void:
 	top.offset_bottom = 62
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_theme_constant_override("separation", 12)
-
+ 
 	# standalone game title
 	var title = make_label("Decorating My Dorm", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-
+ 
 	# optional challenge timer
 	if use_simple_challenge:
 		timer_label = make_label("Time: 120s", 20)
 		top.add_child(timer_label)
-
+ 
 	# Comet Cash is only part of free decorating; level mode has its own progression.
 	if PlayerProperties.free_build_mode:
 		var cash_panel = PanelContainer.new()
@@ -333,11 +439,11 @@ func create_ui() -> void:
 		cash_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		cash_panel.custom_minimum_size = Vector2(0, 40)
 		top.add_child(cash_panel)
-
+ 
 		balance_label = make_label("", 20)
 		balance_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cash_panel.add_child(balance_label)
-
+ 
 	# Home button (top right) in both Room Design and Move-in Prep.
 	var home_button = Button.new()
 	home_button.name = "HomeButton"
@@ -354,7 +460,7 @@ func create_ui() -> void:
 	home_button.add_theme_stylebox_override("hover", make_style(SAGE.lightened(0.10), 20))
 	home_button.add_theme_stylebox_override("pressed", make_style(SAGE.darkened(0.12), 20))
 	home_button.pressed.connect(_go_home)
-
+ 
 	# ====================== FURNITURE SELECTION BAR =================
 	# Bottom ivnentory: furniture cards and editing buttons.
 	var panel = PanelContainer.new()
@@ -393,7 +499,7 @@ func create_ui() -> void:
 	
 	# show/hide inventory when "Build" is clicked
 	build_button.pressed.connect(func(): panel.visible = not panel.visible)
-
+ 
 	# Save Room (Room Design only): sits just above the Build button.
 	if PlayerProperties.free_build_mode:
 		var save_button := Button.new()
@@ -473,9 +579,9 @@ func create_ui() -> void:
 	# Status feedback and keyboard controls
 	status_label = make_label("Choose furniture to begin.", 15)
 	# column.add_child(status_label)
-	var help = make_label("Drag to move | R: rotate floor items | Delete: remove | Esc: cancel", 13)
+	var help = make_label("Drag to move | R: rotate floor items | Delete: remove | Esc: cancel | Middle-drag: pan | Wheel: zoom | Home: reset view", 13)
 	# column.add_child(help)
-
+ 
 	# Only create backup objective labels if the backup challenge is enabled
 	if use_simple_challenge:
 		var goals = PanelContainer.new()
@@ -496,7 +602,7 @@ func create_ui() -> void:
 		result_label.custom_minimum_size.x = 200
 		
 		goal_column.add_child(result_label)
-
+ 
 # HELPER FXN: MAKE STYLE - rounded backgrounds with a subtle outline and padding
 func make_style(color: Color, radius: int = 12) -> StyleBoxFlat:
 	var style = StyleBoxFlat.new()
@@ -513,7 +619,7 @@ func make_style(color: Color, radius: int = 12) -> StyleBoxFlat:
 	style.content_margin_bottom = 5
 	
 	return style
-
+ 
 # BUTTON STYLE: normal, hover and pressed appearances.
 func style_button(button: Button, color: Color) -> void:
 	button.add_theme_stylebox_override("normal", make_style(color))
@@ -522,7 +628,7 @@ func style_button(button: Button, color: Color) -> void:
 	
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(state, INK)
-
+ 
 # LABEL HELPER: keep font size and text color consistent.
 func make_label(value: String, font_size: int) -> Label:
 	var label = Label.new()
@@ -535,7 +641,7 @@ func make_label(value: String, font_size: int) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	
 	return label
-
+ 
 # BUTTON HELPER: create a button and connect its pressed signal.
 func add_button(container: Container, label: String, action: Callable) -> Button:
 	var button = Button.new()
@@ -547,7 +653,7 @@ func add_button(container: Container, label: String, action: Callable) -> Button
 	container.add_child(button)
 	
 	return button
-
+ 
 # Every purchasable furniture Item across all categories.
 func get_catalog_items() -> Array[Item]:
 	var result: Array[Item] = []
@@ -555,7 +661,7 @@ func get_catalog_items() -> Array[Item]:
 		for item in item_type.items:
 			result.append(item)
 	return result
-
+ 
 # SAVE ROOM (Room Design only): store furniture, Comet Cash and inventory.
 func save_room() -> void:
 	AudioManager.play_menu_sfx()
@@ -563,7 +669,7 @@ func save_room() -> void:
 		update_message("Room saved!")
 	else:
 		update_message("Could not save the room.")
-
+ 
 # UPDATE BALANCE: display current player funds.
 func update_balance() -> void:
 	if balance_label == null:
@@ -574,13 +680,13 @@ func update_balance() -> void:
 # UPDATE STATUS: show placement, deletion and error messages.
 func update_message(message: String) -> void:
 	status_label.text = message
-
+ 
 # Return to the title screen from free decorating mode.
 func _go_home() -> void:
 	AudioManager.play_menu_sfx()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(HOME_SCENE)
-
+ 
 # START CHALLENGE: clear the room, restore money and restart the timer.
 func start_game() -> void:
 	placer.reset_room()
@@ -590,7 +696,7 @@ func start_game() -> void:
 	
 	timer_label.text = "Time: 120s"
 	result_label.text = "Decorate before Temoc arrives!"
-
+ 
 # COUNTDOWN: subtract elapsed time each frame, not one second per frame.
 func _process(delta: float) -> void:
 	if not game_running:
@@ -601,7 +707,7 @@ func _process(delta: float) -> void:
 	
 	if time_left <= 0.0:
 		finish_game()
-
+ 
 # FIND ITEMS: collect unique IDs of placed furniture.
 func get_placed_ids(grid_data: Array) -> Array:
 	var found: Array = []
@@ -612,7 +718,7 @@ func get_placed_ids(grid_data: Array) -> Array:
 				found.append(item.id)
 				
 	return found
-
+ 
 # UPDATE BACKUP OBJECTIVES: show which required items are present.
 func update_objectives(grid_data: Array) -> void:
 	var found = get_placed_ids(grid_data)
@@ -622,7 +728,7 @@ func update_objectives(grid_data: Array) -> void:
 		objective_text += ("[X] " if id in found else "[ ] ") + REQUIRED_ITEMS[id] + "\n"
 		
 	objectives_label.text = objective_text
-
+ 
 # END CHALLENGE: disable placement and evaluate the final room.
 func finish_game() -> void:
 	if not game_running:
@@ -644,3 +750,4 @@ func finish_game() -> void:
 		result_label.text = "YOU SURVIVED TEMOC!"
 	else:
 		result_label.text = "TEMOC GOT YOU! %d/%d objectives" % [completed, REQUIRED_ITEMS.size()]
+ 

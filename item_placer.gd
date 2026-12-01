@@ -1,9 +1,9 @@
 extends Camera3D
 class_name ItemPlacer
-
+ 
 # The object that contains the grid_manager script
 @export var grid_manager: GridManager
-
+ 
 # variables
 var selected_item: Item						# furtniture player wants to purchase
 var selected_cell = Vector2i(-1, -1)		# furniture place already placed and wants to modify
@@ -25,20 +25,34 @@ var selected_wall_item: Item
 var drag_wall_side := -1
 var drag_wall_origin := Vector2i(-1, -1)
 var drag_wall_offset := Vector2i.ZERO
-
+ 
+# ---------------- CAMERA NAVIGATION ----------------
+# Middle-mouse drag pans, the wheel zooms toward the cursor, Home resets the view.
+# The camera is orthographic, so panning slides it along its own view plane and
+# zooming changes `size` (the visible height in meters).
+const ZOOM_STEP := 0.9				# size multiplier per wheel notch
+const MIN_VIEW_SIZE := 6.0			# most zoomed in
+const MAX_VIEW_SIZE := 40.0			# most zoomed out
+const MAX_PAN_DISTANCE := 20.0		# keeps the room from being dragged out of view
+var _home_position: Vector3
+var _home_size: float
+var _panning: bool = false
+ 
 # grid dimensions
 var grid_half_size = grid_manager.GRID_SIZE * grid_manager.CELL_SIZE / 2.0
-
+ 
 func _ready():
 	# position camera
 	look_at(Vector3.ZERO, Vector3.UP)
-
+	_home_position = global_position
+	_home_size = size
+ 
 	#create_grid()
 	if grid_manager == null:
 		push_error("Assign Floor to Camera3D's Grid Manager field.")
 		return
 	create_selection_marker()
-
+ 
 # CHOOSE SELECTED_ITEM FROM INVENTORY
 func choose_item(item: Item) -> void:
 	# ensure user can edit
@@ -58,6 +72,9 @@ func choose_item(item: Item) -> void:
 # validation and coordination function to ensure grid, input, and mouse clicks/keystrokes are valid and invoke the righ fxns
 # INPUT HANDLING: MOUSE CLICKS, KEY STROKES
 func _unhandled_input(event: InputEvent) -> void:
+	# Looking around is always allowed, even while editing is locked.
+	if _handle_camera_input(event):
+		return
 	# ensure input is enabled and grid manager is active
 	if not input_enabled or grid_manager == null:
 		return
@@ -95,12 +112,85 @@ func _unhandled_input(event: InputEvent) -> void:
 				clear_selection()
 				selection_changed.emit(null)
 				show_message("Choose furniture to begin.")
-
+ 
+# CAMERA INPUT: returns true when the event was a camera control.
+func _handle_camera_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_MIDDLE:
+				# Only start a pan from the 3D view; releasing always stops it.
+				_panning = event.pressed and not _pointer_over_ui()
+				Input.set_default_cursor_shape(Input.CURSOR_DRAG if _panning else Input.CURSOR_ARROW)
+				return true
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				# Wheel events arrive as a press and a release; act on the press,
+				# and leave the wheel alone while the mouse is over any UI.
+				if event.pressed and not _pointer_over_ui():
+					var notches: float = event.factor if event.factor > 0.0 else 1.0
+					var step: float = pow(ZOOM_STEP, notches)
+					_zoom_at(event.position, step if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / step)
+				return true
+	elif event is InputEventMouseMotion and _panning:
+		if (event.button_mask & MOUSE_BUTTON_MASK_MIDDLE) == 0:
+			_stop_panning()		# button was released outside the window
+			return false
+		_pan_by(event.relative)
+		return true
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_HOME:
+		reset_view()
+		return true
+	return false
+ 
+# True while the mouse is over a visible UI control (panels, buttons, the shop,
+# or the full-screen shop overlay while it is open).
+func _pointer_over_ui() -> bool:
+	return get_viewport().gui_get_hovered_control() != null
+ 
+func _stop_panning() -> void:
+	_panning = false
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+ 
+# Drag the world with the mouse: move the camera opposite to the mouse motion.
+func _pan_by(mouse_delta: Vector2) -> void:
+	var meters_per_pixel := size / maxf(get_viewport().get_visible_rect().size.y, 1.0)
+	var basis_now := global_transform.basis
+	_move_camera(global_position + (-basis_now.x * mouse_delta.x + basis_now.y * mouse_delta.y) * meters_per_pixel)
+	_refresh_preview()
+ 
+# Zoom by `factor` (<1 zooms in) while keeping the point under the cursor fixed.
+func _zoom_at(screen_position: Vector2, factor: float) -> void:
+	var before := project_ray_origin(screen_position)
+	size = clampf(size * factor, MIN_VIEW_SIZE, MAX_VIEW_SIZE)
+	var after := project_ray_origin(screen_position)
+	_move_camera(global_position + before - after)
+	_refresh_preview()
+ 
+# Move the camera, but never farther than MAX_PAN_DISTANCE from its home spot.
+func _move_camera(target: Vector3) -> void:
+	global_position = _home_position + (target - _home_position).limit_length(MAX_PAN_DISTANCE)
+ 
+func reset_view() -> void:
+	global_position = _home_position
+	size = _home_size
+	_refresh_preview()
+ 
+# The camera moved under a stationary mouse, so redo any hover/drag preview
+# that depends on what the cursor is pointing at.
+func _refresh_preview() -> void:
+	if not input_enabled or grid_manager == null or not is_instance_valid(selection_marker):
+		return
+	var mouse_position := get_viewport().get_mouse_position()
+	if dragging:
+		drag_item(mouse_position)
+	elif selected_item != null:
+		if selected_item.placement_type == "wall": _update_wall_preview(mouse_position, selected_item)
+		else: _update_preview_from_mouse(mouse_position, selected_item)
+ 
 # Handle dragging boolean when no mouse is clicked
 func _process(_delta: float) -> void:
 	if dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		finish_drag()
-
+ 
 # HELPER FXN: get grid coords
 func get_grid_location(mouse_position: Vector2):
 	# get mouse, ray, plane, and hitbox coords
@@ -111,14 +201,14 @@ func get_grid_location(mouse_position: Vector2):
 	
 	if hit == null:
 		return null
-
+ 
 	# get cell
 	var cell = grid_manager.worldcoords_to_grid(hit)
 	if not grid_manager.is_valid_cell(cell):
 		return null
 	
 	return grid_manager.grid_to_worldcoords(cell)
-
+ 
 func _wall_hit(mouse_position: Vector2):
 	var ray_origin := project_ray_origin(mouse_position)
 	var ray_direction := project_ray_normal(mouse_position)
@@ -134,13 +224,13 @@ func _wall_hit(mouse_position: Vector2):
 	candidates.sort_custom(func(a, b): return a.distance < b.distance)
 	var hit: Dictionary = candidates[0]
 	return {"side": hit.side, "origin": Vector2i(floori(hit.horizontal / GridManager.WALL_CELL_SIZE + GridManager.WALL_GRID_WIDTH / 2.0), floori(hit.vertical / GridManager.WALL_CELL_SIZE))}
-
+ 
 func _wall_snap_origin(raw_origin: Vector2i, item: Item) -> Vector2i:
 	return Vector2i(
 		clampi(raw_origin.x, 0, GridManager.WALL_GRID_WIDTH - item.wall_footprint.x),
 		clampi(raw_origin.y, 0, GridManager.WALL_HEIGHT_CELLS - item.wall_footprint.y)
 	)
-
+ 
 func _update_wall_preview(mouse_position: Vector2, item: Item, origin_override: Vector2i = Vector2i(-1, -1)) -> void:
 	var hit = _wall_hit(mouse_position)
 	if hit == null:
@@ -160,7 +250,7 @@ func _update_wall_preview(mouse_position: Vector2, item: Item, origin_override: 
 		box.size = Vector3(0.03, size.y - 0.08, size.x - 0.08)
 		selection_marker.position = Vector3(-GridManager.GRID_SIZE * GridManager.CELL_SIZE / 2.0 + 0.01, height, -along)
 	selection_marker.show()
-
+ 
 func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
 	if not PlayerProperties.has_unlimited_inventory() and PlayerProperties.get_quantity(item.id) <= 0:
 		show_message("Purchase this furniture first!")
@@ -178,7 +268,7 @@ func place_wall_item(side: int, origin: Vector2i, item: Item) -> void:
 	AudioManager.play_ui_button_sfx()
 	_log_room_edit("PLACE_WALL", "item=%s | %s" % [placed.name, _wall_location_description(placed, side, origin)])
 	show_message("Placed: " + placed.name)
-
+ 
 func remove_wall_at(mouse_position: Vector2) -> void:
 	var hit = _wall_hit(mouse_position)
 	if hit == null: return
@@ -192,7 +282,7 @@ func remove_wall_at(mouse_position: Vector2) -> void:
 	state_changed.emit()
 	_log_room_edit("DELETE_WALL", "item=%s | %s" % [removed.name, removed_location])
 	show_message("Removed: " + removed.name)
-
+ 
 # INPUT HANDLING: LEFT CLICK
 # Flow: is cell occupied?
 # yes: select existing furniture and drag, rotate, or delete
@@ -221,13 +311,13 @@ func handle_left_click(mouse_position: Vector2, select_rug: bool = false) -> voi
 		return
 	# get location of mouse click
 	var location = get_grid_location(mouse_position)
-
+ 
 	# handle out of bounds clicks
 	if location == null:
 		clear_selection()
 		selection_changed.emit(null)
 		return
-
+ 
 	# select obj on cell if clicked
 	var existing_item = grid_manager.get_cell(location, select_rug and selected_item == null)
 	if selected_item != null and Item.can_place_on_table(selected_item.name):
@@ -252,7 +342,7 @@ func handle_left_click(mouse_position: Vector2, select_rug: bool = false) -> voi
 	else:
 		clear_selection()
 		selection_changed.emit(null)
-
+ 
 # PLACE FURNITURE AND CALCULATE BUDGET
 func place_cube(mouse_position: Vector2, item: Item) -> void:
 	if not input_enabled or grid_manager == null:
@@ -288,7 +378,7 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 	AudioManager.play_ui_button_sfx()
 	
 	show_message("Placed: " + placed_item.name + (". Shift-click the carpet to select it under furniture." if grid_manager._is_rug(placed_item) else ""))
-
+ 
 # DRAG STATE
 func drag_item(mouse_position: Vector2) -> void:
 	if dragged_wall_item != null:
@@ -307,7 +397,7 @@ func drag_item(mouse_position: Vector2) -> void:
 		return
 	drag_target_cell = grid_manager.worldcoords_to_grid(location) - drag_offset
 	_show_footprint_preview(drag_target_cell, dragged_item, dragged_item)
-
+ 
 func finish_drag() -> void:
 	if not dragging:
 		return
@@ -337,7 +427,7 @@ func finish_drag() -> void:
 			show_message("That footprint is occupied or outside the room.")
 	dragged_item = null
 	update_selection_marker()
-
+ 
 # ROTATE STATE
 func rotate_selected() -> void:
 	if not input_enabled or grid_manager == null:
@@ -382,15 +472,15 @@ func rotate_selected() -> void:
 		if rotating_item != null:
 			_log_room_edit("ROTATE_FLOOR_FAILED", "item=%s | current {%s}" % [rotating_item.name, old_floor_location])
 		show_message("Select furniture first.")
-
+ 
 func remove_cube(mouse_position: Vector2) -> void:
 	if not input_enabled or grid_manager == null:
 		return
 	var grid_location = get_grid_location(mouse_position)
 	if grid_location != null:
 		remove_at(grid_location)
-
-
+ 
+ 
 func remove_at(location: Vector3, selected_placed_item: Item = null) -> bool:
 	var cell := grid_manager.worldcoords_to_grid(location)
 	var removed_anchor := grid_manager.get_anchor_cell(cell)
@@ -412,8 +502,8 @@ func remove_at(location: Vector3, selected_placed_item: Item = null) -> bool:
 	_log_room_edit("DELETE_FLOOR", "item=%s | %s" % [removed.name, removed_location])
 	show_message("Removed: " + removed.name)
 	return true
-
-
+ 
+ 
 func delete_selected() -> void:
 	if not input_enabled or grid_manager == null:
 		return
@@ -435,7 +525,7 @@ func delete_selected() -> void:
 		return
 	if remove_at(grid_manager.grid_to_worldcoords(selected_cell), placed_selection):
 		AudioManager.play_trash_sfx()
-
+ 
 # create green square under selected cell
 func create_selection_marker() -> void:
 	# instantiate
@@ -453,7 +543,7 @@ func create_selection_marker() -> void:
 	grid_manager.add_child(selection_marker)
 	selection_marker.hide()
 	
-
+ 
 func update_selection_marker() -> void:
 	if not is_instance_valid(selection_marker):
 		return
@@ -466,14 +556,14 @@ func update_selection_marker() -> void:
 		selection_marker.hide()
 		return
 	_show_footprint_preview(selected_cell, item, item)
-
+ 
 func _update_preview_from_mouse(mouse_position: Vector2, item: Item) -> void:
 	var location = get_grid_location(mouse_position)
 	if location == null:
 		selection_marker.hide()
 		return
 	_show_footprint_preview(grid_manager.worldcoords_to_grid(location), item)
-
+ 
 func _show_footprint_preview(origin: Vector2i, item: Item, ignore_item: Item = null) -> void:
 	if item == null or not is_instance_valid(selection_marker):
 		return
@@ -489,7 +579,7 @@ func _show_footprint_preview(origin: Vector2i, item: Item, ignore_item: Item = n
 	selection_marker.position = grid_manager.get_footprint_center(origin, item)
 	selection_marker.position.y = 0.015
 	selection_marker.show()
-
+ 
 func _make_preview_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(color.r, color.g, color.b, 0.32)
@@ -497,8 +587,8 @@ func _make_preview_material(color: Color) -> StandardMaterial3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.no_depth_test = true
 	return material
-
-
+ 
+ 
 func clear_selection() -> void:
 	selected_cell = Vector2i(-1, -1)
 	dragging = false
@@ -508,7 +598,7 @@ func clear_selection() -> void:
 	placed_selection = null
 	if is_instance_valid(selection_marker):
 		selection_marker.hide()
-
+ 
 func reset_room() -> void:
 	if grid_manager == null:
 		return
@@ -525,10 +615,10 @@ func reset_room() -> void:
 	state_changed.emit()
 	_log_room_edit("RESET_ROOM", "restored level default furniture" if restored_level_defaults else "cleared floor grid and wall placements")
 	show_message("Room restored to defaults!" if restored_level_defaults else "Room reset!")
-
+ 
 func _direction_name(direction: int) -> String:
 	return ["NORTH", "EAST", "SOUTH", "WEST"][posmod(direction, 4)]
-
+ 
 func _floor_location_description(item: Item, origin: Vector2i) -> String:
 	if item == null:
 		return "unknown floor location"
@@ -538,7 +628,7 @@ func _floor_location_description(item: Item, origin: Vector2i) -> String:
 	var end_world := grid_manager.grid_to_worldcoords(end_cell)
 	var yaw := posmod((Item.SOUTH - item.direction) * 90, 360)
 	return "cells=%s..%s | world_xz_centers=(%s,%s)..(%s,%s)m | footprint=%dx%d cells | direction=%s yaw=%ddeg" % [str(origin), str(end_cell), str(start_world.x), str(start_world.z), str(end_world.x), str(end_world.z), footprint.x, footprint.y, _direction_name(item.direction), yaw]
-
+ 
 func _wall_location_description(item: Item, side: int, origin: Vector2i) -> String:
 	if item == null:
 		return "unknown wall location"
@@ -554,10 +644,11 @@ func _wall_location_description(item: Item, side: int, origin: Vector2i) -> Stri
 	var world_z_start := -horizontal_start
 	var world_z_end := -horizontal_end
 	return "wall=%s | cells=%s..%s (horizontal,height) | world_z_edges=%s..%sm | height_edges=%s..%sm | footprint=%dx%d cells" % [side_name, str(origin), str(end_cell), str(world_z_start), str(world_z_end), str(height_start), str(height_end), item.wall_footprint.x, item.wall_footprint.y]
-
+ 
 func _log_room_edit(action: String, details: String) -> void:
 	print("[ROOM_EDIT] %s | %s" % [action, details])
-
+ 
 func show_message(message: String) -> void:
 	print(message)
 	message_changed.emit(message)
+ 

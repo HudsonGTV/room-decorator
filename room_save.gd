@@ -1,16 +1,16 @@
 class_name RoomSave
 extends RefCounted
-
+ 
 # Saves and restores the Room Design room: placed furniture, Comet Cash and
 # the unplaced inventory. Stored as JSON in the user data folder so it
 # survives quitting the game.
-
+ 
 const SAVE_PATH := "user://room_design_save.json"
 const SAVE_VERSION := 1
-
+ 
 static func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
-
+ 
 # `catalog` is every purchasable Item from GameUI (see GameUI.get_catalog_items).
 static func save_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 	var placed: Array = []
@@ -27,7 +27,7 @@ static func save_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 			"wall_side": item.wall_side,
 			"wall_origin": [item.wall_origin.x, item.wall_origin.y],
 		})
-
+ 
 	# Inventory keys are catalog ids, which depend on folder order; save by name.
 	var inventory := {}
 	var names_by_id := {}
@@ -37,12 +37,13 @@ static func save_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 		var item_name: String = names_by_id.get(item_id, "")
 		if item_name != "":
 			inventory[item_name] = PlayerProperties.inventory[item_id]
-
+ 
 	var data := {
 		"version": SAVE_VERSION,
 		"balance": PlayerProperties.balance,
 		"inventory": inventory,
 		"placed": placed,
+		"wall_color": grid_manager.get_wall_color_html(),	# "" = original walls
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
@@ -50,7 +51,7 @@ static func save_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 		return false
 	file.store_string(JSON.stringify(data, "\t"))
 	return true
-
+ 
 # Rebuilds the saved room into an empty grid. `catalog` is every purchasable
 # Item from GameUI; placed copies are duplicated from it so ids and prices match.
 static func load_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
@@ -61,11 +62,11 @@ static func load_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 	if not data is Dictionary:
 		push_warning("RoomSave: save file is unreadable, ignoring it.")
 		return false
-
+ 
 	var by_name := {}
 	for item in catalog:
 		by_name[item.name] = item
-
+ 
 	# Place rugs first, then other floor furniture, then tabletop decor (needs
 	# its table), then wall pieces, so every placement check sees what it needs.
 	var entries: Array = data.get("placed", [])
@@ -84,7 +85,7 @@ static func load_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 			rugs.append(entry)
 		else:
 			floor_items.append(entry)
-
+ 
 	for entry in rugs + floor_items + tabletop:
 		var item := (by_name[entry.name] as Item).duplicate() as Item
 		item.direction = int(entry.get("direction", Item.SOUTH))
@@ -96,7 +97,12 @@ static func load_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 		var origin := _to_vec2i(entry.get("wall_origin", [0, 0]))
 		if not grid_manager.set_wall_item(int(entry.get("wall_side", 0)), origin, item):
 			push_warning("RoomSave: could not restore %s on the wall at %s" % [item.name, origin])
-
+ 
+	# Saves made before wallpaper existed have no "wall_color" and keep the original walls.
+	var saved_wall_color := str(data.get("wall_color", ""))
+	if saved_wall_color != "":
+		grid_manager.set_wall_color(Color.html(saved_wall_color))
+ 
 	PlayerProperties.balance = float(data.get("balance", PlayerProperties.balance))
 	PlayerProperties.inventory.clear()
 	var saved_inventory: Dictionary = data.get("inventory", {})
@@ -104,7 +110,7 @@ static func load_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 		if by_name.has(item_name):
 			PlayerProperties.inventory[(by_name[item_name] as Item).id] = int(saved_inventory[item_name])
 	return true
-
+ 
 static func _unique_floor_items(grid_manager: GridManager) -> Array[Item]:
 	var seen := {}
 	var result: Array[Item] = []
@@ -115,7 +121,7 @@ static func _unique_floor_items(grid_manager: GridManager) -> Array[Item]:
 					seen[item] = true
 					result.append(item)
 	return result
-
+ 
 static func _unique_wall_items(grid_manager: GridManager) -> Array[Item]:
 	var seen := {}
 	var result: Array[Item] = []
@@ -126,8 +132,9 @@ static func _unique_wall_items(grid_manager: GridManager) -> Array[Item]:
 					seen[item] = true
 					result.append(item)
 	return result
-
+ 
 static func _to_vec2i(value) -> Vector2i:
 	if value is Array and value.size() >= 2:
 		return Vector2i(int(value[0]), int(value[1]))
 	return Vector2i.ZERO
+ 
