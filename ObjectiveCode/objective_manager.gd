@@ -1,6 +1,6 @@
 class_name ObjectiveManager
 extends Control
-@onready var objectives : VBoxContainer = $Objectives
+@onready var objectives : VBoxContainer = $ObjectivesPanel/Objectives
 var obj_display = preload("res://ObjectiveCode/objective_display.tscn")
 var jumpscare_scene = preload("res://jumpscare.tscn")
 signal request_update
@@ -8,7 +8,7 @@ signal defeated
 signal won
 
 func set_student(description: String) -> void:
-	$Objectives/Student.text = description
+	$ObjectivesPanel/Objectives/Student.text = description
 
 
 func _ready():
@@ -18,10 +18,11 @@ func start(t:int):
 	$Timer.start(t)
 	request_update.emit()	
 	
-func create_objective(description : String, fn : Callable) -> void:
+func create_objective(description : String, fn : Callable, count_fn: Callable = Callable(), target: int = 1) -> void:
 	var new_obj = obj_display.instantiate()
 	new_obj.set_description(description)
 	new_obj.set_func(fn)
+	new_obj.set_counter(count_fn, target)
 	objectives.add_child(new_obj)
 
 func update_objectives(grid:Array) -> void:
@@ -67,4 +68,13 @@ func defeat() -> void:
 	defeated.emit()
 	
 func _process(delta: float) -> void:
-	$"Objectives/Remaining Time/Label".text = str(int($Timer.time_left/60)) + ":" + str(int($Timer.time_left)%60)
+	var timer_label: Label = $"ObjectivesPanel/Objectives/Remaining Time/Label"
+	var time_left: float = float($Timer.time_left)
+	timer_label.text = "%02d:%02d" % [int(time_left / 60), int(time_left) % 60]
+	var displayed_seconds := int(time_left)
+	if displayed_seconds > 0 and displayed_seconds <= 5:
+		var pulse: float = (sin(Time.get_ticks_msec() / 1000.0 * TAU) + 1.0) / 2.0
+		var red := Color(0.35, 0.0, 0.0).lerp(Color(1.0, 0.05, 0.05), pulse)
+		timer_label.add_theme_color_override("font_color", red)
+	else:
+		timer_label.add_theme_color_override("font_color", Color("#634039"))

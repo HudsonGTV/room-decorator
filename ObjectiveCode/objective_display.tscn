@@ -41,6 +41,7 @@ layout_mode = 2
 size_flags_vertical = 8
 size_flags_stretch_ratio = 5.42
 theme = ExtResource("1_unlii")
+theme_override_colors/font_color = Color(0.3882353, 0.2509804, 0.2235294, 1)
 text = "1/1"
 horizontal_alignment = 1
 
@@ -52,5 +53,6 @@ size_flags_vertical = 0
 offset_transform_enabled = true
 offset_transform_position = Vector2(11.955, 0)
 theme = ExtResource("1_unlii")
+theme_override_colors/font_color = Color(0.3882353, 0.2509804, 0.2235294, 1)
 text = "THIS IS A TEST LABEL WHAT HAPPENS AS  I INCLUDE MORE AND MORE AND MORE"
 autowrap_mode = 2

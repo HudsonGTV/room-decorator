@@ -10,17 +10,28 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_objectives"]
+bg_color = Color(0.9764706, 0.87058824, 0.87058824, 1)
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
 [node name="ObjectiveManager" type="Control" unique_id=924455408]
 layout_mode = 3
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
-offset_top = -110.0
-offset_bottom = -110.0
+offset_top = 0.0
+offset_bottom = 0.0
 grow_vertical = 2
 script = ExtResource("1_0ju3l")
 
-[node name="Objectives" type="VBoxContainer" parent="." unique_id=1662379106]
+[node name="ObjectivesPanel" type="PanelContainer" parent="." unique_id=1662379106]
 layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5
@@ -28,18 +39,23 @@ anchor_bottom = 0.5
 offset_right = 279.0
 offset_bottom = 75.0
 grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_objectives")
 
-[node name="Student" type="Label" parent="Objectives"]
+[node name="Objectives" type="VBoxContainer" parent="ObjectivesPanel"]
 layout_mode = 2
+
+[node name="Student" type="Label" parent="ObjectivesPanel/Objectives"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3882353, 0.2509804, 0.2235294, 1)
 autowrap_mode = 3
 text = ""
 
-[node name="Remaining Time" type="PanelContainer" parent="Objectives" unique_id=344668521]
+[node name="Remaining Time" type="PanelContainer" parent="ObjectivesPanel/Objectives" unique_id=344668521]
 layout_mode = 2
 theme = ExtResource("2_hyyfl")
 theme_override_styles/panel = SubResource("StyleBoxFlat_3qsry")
 
-[node name="Label" type="Label" parent="Objectives/Remaining Time" unique_id=1383615944]
+[node name="Label" type="Label" parent="ObjectivesPanel/Objectives/Remaining Time" unique_id=1383615944]
 layout_mode = 2
 size_flags_horizontal = 4
 theme = ExtResource("2_hyyfl")

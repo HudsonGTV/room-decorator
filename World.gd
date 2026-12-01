@@ -20,12 +20,16 @@ func _ready():
 func next_level() -> void:
 	var level_dict = Levels.get_level(level)
 	var funcs = level_dict.get("funcs")
+	var count_funcs = level_dict.get("count_funcs", [])
+	var targets = level_dict.get("targets", [])
 	var descr = level_dict.get("descriptions")
 	$ObjectiveManager.set_student(level_dict.get("student", ""))
 	$Floor.initialize_grid()
 	$ObjectiveManager.reset_objectives()
 	for i in range(len(funcs)):
-		$ObjectiveManager.create_objective(descr[i], funcs[i])
+		var count_fn: Callable = count_funcs[i] if i < count_funcs.size() else Callable()
+		var target: int = targets[i] if i < targets.size() else 1
+		$ObjectiveManager.create_objective(descr[i], funcs[i], count_fn, target)
 	_place_default_items()
 	level = level + 1
 	$ObjectiveManager.start(level_dict.get("time"))

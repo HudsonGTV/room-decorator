@@ -13,6 +13,11 @@ static func get_level(l: int) -> Dictionary:
 					func(grid, wall_grid): return _shelf_count(grid, wall_grid) >= 3,
 					func(grid, _wall_grid = []): return r.Greater_than(r.Count.bind(grid, r.Is_Type.bind("Desk"), r.any.bind()), 0)
 				],
+				"count_funcs": [
+					func(grid, wall_grid): return _shelf_count(grid, wall_grid),
+					func(grid, _wall_grid = []): return r.Count(grid, r.Is_Type.bind("Desk"), r.any.bind())
+				],
+				"targets": [3, 1],
 				"descriptions": ["Place at least 3 shelves", "Place a desk"]
 			}
 		2:
@@ -23,6 +28,11 @@ static func get_level(l: int) -> Dictionary:
 					func(grid, _wall_grid = []): return r.Greater_than(r.Count.bind(grid, r.Is_Type.bind("Dresser"), r.any.bind()), 2),
 				func(grid, wall_grid): return _mirror_next_to_dresser(grid, wall_grid)
 				],
+				"count_funcs": [
+					func(grid, _wall_grid = []): return r.Count(grid, r.Is_Type.bind("Dresser"), r.any.bind()),
+					func(grid, wall_grid): return int(_mirror_next_to_dresser(grid, wall_grid))
+				],
+				"targets": [3, 1],
 				"descriptions": ["Place at least 3 dressers", "Place a mirror next to a dresser"]
 			}
 		3:
@@ -34,6 +44,12 @@ static func get_level(l: int) -> Dictionary:
 					func(grid, _wall_grid = []): return _bed_near_lighting(grid),
 					func(grid, wall_grid): return _shelf_count(grid, wall_grid) >= 2
 				],
+				"count_funcs": [
+					func(grid, _wall_grid = []): return int(_nearby_types(grid, "Bed", "BotanicalBookends", 1)),
+					func(grid, _wall_grid = []): return int(_bed_near_lighting(grid)),
+					func(grid, wall_grid): return _shelf_count(grid, wall_grid)
+				],
+				"targets": [1, 1, 2],
 				"descriptions": ["Place Botanical Bookends within 1 block of a bed", "Place lighting within 1 block of a bed", "Place at least 2 shelves"]
 			}
 		_:
