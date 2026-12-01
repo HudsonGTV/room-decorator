@@ -7,6 +7,7 @@ class_name ItemPlacer
 # variables
 var selected_item: Item						# furtniture player wants to purchase
 var selected_cell = Vector2i(-1, -1)		# furniture place already placed and wants to modify
+var placed_selection: Item
 var dragging: bool = false
 var dragged_item: Item
 var drag_target_cell := Vector2i(-1, -1)
@@ -62,7 +63,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Left click: select
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				handle_left_click(event.position)
+				handle_left_click(event.position, event.shift_pressed)
 			elif dragging:
 				finish_drag()
 		# Right click = remove
@@ -187,7 +188,7 @@ func remove_wall_at(mouse_position: Vector2) -> void:
 # Flow: is cell occupied?
 # yes: select existing furniture and drag, rotate, or delete
 # no: place inventory item if selected, display model, deduct money
-func handle_left_click(mouse_position: Vector2) -> void:
+func handle_left_click(mouse_position: Vector2, select_rug: bool = false) -> void:
 	var wall_hit = _wall_hit(mouse_position)
 	if wall_hit != null:
 		var wall_item := grid_manager.get_wall_item(wall_hit.side, wall_hit.origin)
@@ -218,10 +219,14 @@ func handle_left_click(mouse_position: Vector2) -> void:
 		return
 
 	# select obj on cell if clicked
-	var existing_item = grid_manager.get_cell(location)
+	var existing_item = grid_manager.get_cell(location, select_rug and selected_item == null)
+	if selected_item != null and Item.can_place_on_table(selected_item.name):
+		place_cube(mouse_position, selected_item)
+		return
 	if existing_item != null:
 		selected_item = null
 		selected_wall_item = null
+		placed_selection = existing_item
 		selection_changed.emit(existing_item)
 		var clicked_cell := grid_manager.worldcoords_to_grid(location)
 		selected_cell = existing_item.grid_origin
@@ -271,7 +276,7 @@ func place_cube(mouse_position: Vector2, item: Item) -> void:
 	update_selection_marker()
 	state_changed.emit()
 	
-	show_message("Placed: " + placed_item.name)
+	show_message("Placed: " + placed_item.name + (". Shift-click the carpet to select it under furniture." if grid_manager._is_rug(placed_item) else ""))
 
 # DRAG STATE
 func drag_item(mouse_position: Vector2) -> void:
@@ -306,7 +311,7 @@ func finish_drag() -> void:
 		update_selection_marker()
 		return
 	if dragged_item != null and grid_manager.is_valid_cell(drag_target_cell):
-		if grid_manager.move_item(selected_cell, drag_target_cell):
+		if grid_manager.move_item(selected_cell, drag_target_cell, dragged_item):
 			selected_cell = drag_target_cell
 		else:
 			show_message("That footprint is occupied or outside the room.")
@@ -327,9 +332,11 @@ func rotate_selected() -> void:
 		show_message("Furniture rotated.")
 		return
 	var rotating_item: Item
-	if grid_manager.is_valid_cell(selected_cell):
+	if placed_selection != null:
+		rotating_item = placed_selection
+	elif grid_manager.is_valid_cell(selected_cell):
 		rotating_item = grid_manager.grid[selected_cell.x][selected_cell.y]
-	if grid_manager.rotate_item(selected_cell):
+	if grid_manager.rotate_item(selected_cell, rotating_item):
 		if rotating_item != null:
 			selected_cell = rotating_item.grid_origin
 		if dragging and dragged_item != null:
@@ -351,10 +358,10 @@ func remove_cube(mouse_position: Vector2) -> void:
 		remove_at(grid_location)
 
 
-func remove_at(location: Vector3) -> void:
+func remove_at(location: Vector3, selected_placed_item: Item = null) -> void:
 	var cell := grid_manager.worldcoords_to_grid(location)
 	var removed_anchor := grid_manager.get_anchor_cell(cell)
-	var removed = grid_manager.unset_cell(location)
+	var removed = grid_manager.unset_cell(location, selected_placed_item)
 	if removed == null:
 		return
 	# increase item quantity (add item back to player's inventory) 
@@ -363,7 +370,7 @@ func remove_at(location: Vector3) -> void:
 		var quantity = PlayerProperties.inventory.get(removed.id, 0)
 		PlayerProperties.inventory[removed.id] = quantity + 1
 		
-	if removed_anchor == selected_cell:
+	if removed_anchor == selected_cell or removed == placed_selection:
 		clear_selection()
 		
 	state_changed.emit()
@@ -386,7 +393,7 @@ func delete_selected() -> void:
 	if not grid_manager.is_valid_cell(selected_cell):
 		show_message("Select furniture first.")
 		return
-	remove_at(grid_manager.grid_to_worldcoords(selected_cell))
+	remove_at(grid_manager.grid_to_worldcoords(selected_cell), placed_selection)
 
 # create green square under selected cell
 func create_selection_marker() -> void:
@@ -412,7 +419,8 @@ func update_selection_marker() -> void:
 	if not grid_manager.is_valid_cell(selected_cell):
 		selection_marker.hide()
 		return
-	var item: Item = grid_manager.grid[selected_cell.x][selected_cell.y]
+	var item: Item = placed_selection
+	if item == null: item = grid_manager.grid[selected_cell.x][selected_cell.y]
 	if item == null:
 		selection_marker.hide()
 		return
@@ -456,6 +464,7 @@ func clear_selection() -> void:
 	dragged_item = null
 	dragged_wall_item = null
 	selected_wall_item = null
+	placed_selection = null
 	if is_instance_valid(selection_marker):
 		selection_marker.hide()
 

@@ -9,6 +9,11 @@ const CELL_SIZE = 2.0
 
 var grid: Array = []
 var cubes: Array = []
+var rug_underlay: Array = []
+var rug_objects: Array = []
+var tabletop_items: Array = []
+var tabletop_objects: Array = []
+var tabletop_heights: Array = []
 const WALL_CELL_SIZE := 0.5
 const WALL_GRID_WIDTH := int(GRID_SIZE * CELL_SIZE / WALL_CELL_SIZE)
 const WALL_HEIGHT_CELLS := 15 # The visible wall is approximately 7.6 m tall.
@@ -65,16 +70,40 @@ func initialize_grid() -> void:
 		for object in row:
 			if is_instance_valid(object):
 				object.queue_free()
+	for row in tabletop_objects:
+		for object in row:
+			if is_instance_valid(object): object.queue_free()
+	for row in rug_objects:
+		for object in row:
+			if is_instance_valid(object): object.queue_free()
 	grid.clear()
 	cubes.clear()
+	rug_underlay.clear()
+	rug_objects.clear()
+	tabletop_items.clear()
+	tabletop_objects.clear()
+	tabletop_heights.clear()
 	for x in range(GRID_SIZE):
 		var row: Array = []
 		var object_row: Array = []		# changes cubes to objects
+		var rug_row: Array = []
+		var rug_object_row: Array = []
+		var tabletop_row: Array = []
+		var height_row: Array = []
 		for y in range(GRID_SIZE):
 			row.append(null)
 			object_row.append(null)
+			rug_row.append(null)
+			rug_object_row.append(null)
+			tabletop_row.append(null)
+			height_row.append(0.8)
 		grid.append(row)
 		cubes.append(object_row)
+		rug_underlay.append(rug_row)
+		rug_objects.append(rug_object_row)
+		tabletop_items.append(tabletop_row)
+		tabletop_objects.append(object_row.duplicate())
+		tabletop_heights.append(height_row)
 
 # Helper fxn: ensure position isn't outside grid
 func is_valid_cell(cell: Vector2i) -> bool:
@@ -105,6 +134,7 @@ func set_cell(world_pos: Vector3, item: Item) -> bool:
 	if item == null or not can_place_item_at(origin, item):
 		return false
 	if item.placement_type == "wall": return false
+	item.on_tabletop = Item.can_place_on_table(item.name) and _is_table(grid[origin.x][origin.y])
 	item.grid_origin = origin
 	_write_footprint(origin, item)
 	_render_item(item)
@@ -121,9 +151,25 @@ func can_place_item_at(origin: Vector2i, item: Item, ignore_item: Item = null) -
 			if not is_valid_cell(cell):
 				return false
 			var occupant: Item = grid[cell.x][cell.y]
+			if _is_rug(item):
+				if rug_underlay[cell.x][cell.y] != null and rug_underlay[cell.x][cell.y] != ignore_item:
+					return false
+				continue
+			if Item.can_place_on_table(item.name) and occupant != null and _is_table(occupant):
+				if tabletop_items[cell.x][cell.y] != null and tabletop_items[cell.x][cell.y] != ignore_item:
+					return false
+				continue
 			if occupant != null and occupant != ignore_item:
 				return false
 	return true
+
+func _is_rug(item: Item) -> bool:
+	if item == null:
+		return false
+	return item.item_type.to_lower() == "carpet" or item.name.to_lower().contains("carpet") or item.name.to_lower().contains("rug")
+
+func _is_table(item: Item) -> bool:
+	return item != null and item.item_type.to_lower() == "table"
 
 func get_footprint_center(origin: Vector2i, item: Item) -> Vector3:
 	var footprint := item.get_rotated_footprint()
@@ -136,18 +182,52 @@ func get_footprint_center(origin: Vector2i, item: Item) -> Vector3:
 	)
 
 func _write_footprint(origin: Vector2i, item: Item) -> void:
+	if _is_rug(item):
+		var rug_footprint := item.get_rotated_footprint()
+		for x in range(rug_footprint.x):
+			for z in range(rug_footprint.y): rug_underlay[origin.x + x][origin.y + z] = item
+		return
+	if item.on_tabletop:
+		tabletop_items[origin.x][origin.y] = item
+		return
 	var footprint := item.get_rotated_footprint()
 	for x in range(footprint.x):
 		for z in range(footprint.y):
-			grid[origin.x + x][origin.y + z] = item
+			var cell := Vector2i(origin.x + x, origin.y + z)
+			var occupant: Item = grid[cell.x][cell.y]
+			if not _is_rug(item) and _is_rug(occupant):
+				rug_underlay[cell.x][cell.y] = occupant
+			grid[cell.x][cell.y] = item
 	cubes[origin.x][origin.y] = null
 
 func _clear_item_cells(item: Item) -> void:
+	if _is_rug(item):
+		for x in range(GRID_SIZE):
+			for z in range(GRID_SIZE):
+				if rug_underlay[x][z] == item: rug_underlay[x][z] = null
+		return
+	if item.on_tabletop:
+		if is_valid_cell(item.grid_origin) and tabletop_items[item.grid_origin.x][item.grid_origin.y] == item:
+			tabletop_items[item.grid_origin.x][item.grid_origin.y] = null
+		return
 	for x in range(GRID_SIZE):
 		for z in range(GRID_SIZE):
 			if grid[x][z] == item:
-				grid[x][z] = null
-				cubes[x][z] = null
+				var tabletop_item: Item = tabletop_items[x][z]
+				if tabletop_item != null:
+					tabletop_items[x][z] = null
+					tabletop_item.on_tabletop = false
+					tabletop_item.grid_origin = Vector2i(x, z)
+					grid[x][z] = tabletop_item
+					var tabletop_object: Node3D = tabletop_objects[x][z]
+					tabletop_objects[x][z] = null
+					if is_instance_valid(tabletop_object):
+						tabletop_object.position.y = tabletop_item.floor_contact_offset
+						cubes[x][z] = tabletop_object
+				else:
+					grid[x][z] = null
+				if tabletop_item == null:
+					cubes[x][z] = null
 
 func _render_item(item: Item) -> Node3D:
 	if item.id == -1:
@@ -157,6 +237,7 @@ func _render_item(item: Item) -> Node3D:
 	var model_points: Array[Vector3] = []
 	var mounted_depth := 0.05
 	var mounted_height := 0.0
+	var rendered_surface_height := 0.8
 	if item.model != null:
 		model = item.model.instantiate()
 		_collect_model_bounds(model, Transform3D.IDENTITY, model_points)
@@ -191,6 +272,10 @@ func _render_item(item: Item) -> Node3D:
 				var holder_scale := Vector3.ONE * fit_scale * item.render_scale_multiplier
 				if item.stretch_width_to_footprint:
 					holder_scale = Vector3(footprint.x * CELL_SIZE / maxf(bounds.size.x, 0.001), CELL_SIZE, CELL_SIZE) * item.visual_axis_scale * item.render_scale_multiplier
+				if _is_table(item):
+					# The model holder shifts its lowest point to y=0, so the
+					# tabletop height is the full scaled model height.
+					rendered_surface_height = maxf(0.05, bounds.size.y * holder_scale.y + item.floor_contact_offset)
 				var model_holder := Node3D.new()
 				model_holder.scale = holder_scale
 				model_holder.position = Vector3(-(bounds.position.x + bounds.size.x * 0.5) * holder_scale.x, -bounds.position.y * holder_scale.y, -(bounds.position.z + bounds.size.z * 0.5) * holder_scale.z)
@@ -222,8 +307,20 @@ func _render_item(item: Item) -> Node3D:
 	else:
 		object.position = get_footprint_center(item.grid_origin, item)
 		object.position.y += item.floor_contact_offset
+		if _is_rug(item):
+			rug_objects[item.grid_origin.x][item.grid_origin.y] = object
+			return object
+		if item.on_tabletop:
+			object.position.y += tabletop_heights[item.grid_origin.x][item.grid_origin.y]
+			tabletop_objects[item.grid_origin.x][item.grid_origin.y] = object
+			return object
 		object.rotation_degrees.y = -(item.direction - Item.SOUTH) * 90.0
 		cubes[item.grid_origin.x][item.grid_origin.y] = object
+		if _is_table(item):
+			var footprint := item.get_rotated_footprint()
+			for x in range(footprint.x):
+				for z in range(footprint.y):
+					tabletop_heights[item.grid_origin.x + x][item.grid_origin.y + z] = rendered_surface_height
 	return object
 func _collect_model_bounds(node: Node3D, parent_transform: Transform3D, points: Array[Vector3]) -> void:
 	var node_transform := parent_transform * node.transform
@@ -246,15 +343,27 @@ func _remove_rendered_item(item: Item) -> void:
 		return
 	var origin := item.grid_origin
 	if is_valid_cell(origin):
+		if _is_rug(item):
+			var rug_object: Node3D = rug_objects[origin.x][origin.y]
+			if is_instance_valid(rug_object): rug_object.queue_free()
+			rug_objects[origin.x][origin.y] = null
+			return
+		if item.on_tabletop:
+			var tabletop_object: Node3D = tabletop_objects[origin.x][origin.y]
+			if is_instance_valid(tabletop_object): tabletop_object.queue_free()
+			tabletop_objects[origin.x][origin.y] = null
+			return
 		var object: Node3D = cubes[origin.x][origin.y]
 		if is_instance_valid(object):
 			object.queue_free()
 
-func unset_cell(world_pos: Vector3) -> Item:
+func unset_cell(world_pos: Vector3, selected_item: Item = null) -> Item:
 	var cell := worldcoords_to_grid(world_pos)
 	if not is_valid_cell(cell):
 		return null
-	var removed: Item = grid[cell.x][cell.y]
+	var removed: Item = selected_item
+	if removed == null: removed = tabletop_items[cell.x][cell.y] if tabletop_items[cell.x][cell.y] != null else grid[cell.x][cell.y]
+	if removed == null: removed = rug_underlay[cell.x][cell.y]
 	if removed == null:
 		return null
 	_remove_rendered_item(removed)
@@ -317,16 +426,21 @@ func unset_wall_item(item: Item) -> Item:
 	grid_changed.emit(grid)
 	return item
 
-func get_cell(world_pos: Vector3) -> Item:
+func get_cell(world_pos: Vector3, select_rug: bool = false) -> Item:
 	var cell := worldcoords_to_grid(world_pos)
 	if not is_valid_cell(cell):
 		return null
-	return grid[cell.x][cell.y]
+	if select_rug and rug_underlay[cell.x][cell.y] != null: return rug_underlay[cell.x][cell.y]
+	if tabletop_items[cell.x][cell.y] != null: return tabletop_items[cell.x][cell.y]
+	if grid[cell.x][cell.y] != null: return grid[cell.x][cell.y]
+	return rug_underlay[cell.x][cell.y]
 
 func get_anchor_cell(cell: Vector2i) -> Vector2i:
-	if not is_valid_cell(cell) or grid[cell.x][cell.y] == null:
+	if not is_valid_cell(cell):
 		return Vector2i(-1, -1)
-	return grid[cell.x][cell.y].grid_origin
+	var item: Item = tabletop_items[cell.x][cell.y] if tabletop_items[cell.x][cell.y] != null else grid[cell.x][cell.y]
+	if item == null: item = rug_underlay[cell.x][cell.y]
+	return item.grid_origin if item != null else Vector2i(-1, -1)
 
 func print_grid() -> void:
 	for row in grid:
@@ -341,12 +455,52 @@ func _color_for_item(item) -> Color:
 
 
 # MOVE FURNITURE TO AN EMPTY CELL
-func move_item(from_cell: Vector2i, to_origin: Vector2i) -> bool:
-	if not is_valid_cell(from_cell):
+func move_item(from_cell: Vector2i, to_origin: Vector2i, selected_item: Item = null) -> bool:
+	if not is_valid_cell(from_cell) or not is_valid_cell(to_origin):
 		return false
-	var item: Item = grid[from_cell.x][from_cell.y]
+	var item: Item = selected_item
+	if item == null: item = tabletop_items[from_cell.x][from_cell.y] if tabletop_items[from_cell.x][from_cell.y] != null else grid[from_cell.x][from_cell.y]
+	if item == null: item = rug_underlay[from_cell.x][from_cell.y]
 	if item == null:
 		return false
+	if _is_rug(item):
+		if not can_place_item_at(to_origin, item, item): return false
+		var old_rug_origin := item.grid_origin
+		var rug_object: Node3D = rug_objects[old_rug_origin.x][old_rug_origin.y]
+		_clear_item_cells(item)
+		rug_objects[old_rug_origin.x][old_rug_origin.y] = null
+		item.grid_origin = to_origin
+		_write_footprint(to_origin, item)
+		if is_instance_valid(rug_object):
+			rug_object.position = get_footprint_center(to_origin, item)
+			rug_object.position.y += item.floor_contact_offset
+			rug_objects[to_origin.x][to_origin.y] = rug_object
+		grid_changed.emit(grid)
+		return true
+	var move_to_tabletop := Item.can_place_on_table(item.name) and _is_table(grid[to_origin.x][to_origin.y])
+	if item.on_tabletop or move_to_tabletop:
+		if not can_place_item_at(to_origin, item, item): return false
+		var old_origin := item.grid_origin
+		if old_origin == to_origin and item.on_tabletop == move_to_tabletop: return true
+		var placed_object: Node3D = tabletop_objects[old_origin.x][old_origin.y] if item.on_tabletop else cubes[old_origin.x][old_origin.y]
+		if item.on_tabletop:
+			tabletop_items[old_origin.x][old_origin.y] = null
+			tabletop_objects[old_origin.x][old_origin.y] = null
+		else:
+			grid[old_origin.x][old_origin.y] = null
+			cubes[old_origin.x][old_origin.y] = null
+		item.on_tabletop = move_to_tabletop
+		item.grid_origin = to_origin
+		if move_to_tabletop:
+			tabletop_items[to_origin.x][to_origin.y] = item
+			tabletop_objects[to_origin.x][to_origin.y] = placed_object
+			if is_instance_valid(placed_object): placed_object.position.y = tabletop_heights[to_origin.x][to_origin.y] + item.floor_contact_offset
+		else:
+			grid[to_origin.x][to_origin.y] = item
+			cubes[to_origin.x][to_origin.y] = placed_object
+			if is_instance_valid(placed_object): placed_object.position.y = item.floor_contact_offset
+		grid_changed.emit(grid)
+		return true
 	var old_origin := item.grid_origin
 	if old_origin == to_origin:
 		return true
@@ -364,10 +518,12 @@ func move_item(from_cell: Vector2i, to_origin: Vector2i) -> bool:
 
 
 # ROTATE FURNITURE BY 90 DEGREES
-func rotate_item(cell: Vector2i) -> bool:
+func rotate_item(cell: Vector2i, selected_item: Item = null) -> bool:
 	if not is_valid_cell(cell):
 		return false
-	var item: Item = grid[cell.x][cell.y]
+	var item: Item = selected_item
+	if item == null: item = tabletop_items[cell.x][cell.y] if tabletop_items[cell.x][cell.y] != null else grid[cell.x][cell.y]
+	if item == null: item = rug_underlay[cell.x][cell.y]
 	if item == null:
 		return false
 	var old_origin := item.grid_origin
@@ -383,14 +539,16 @@ func rotate_item(cell: Vector2i) -> bool:
 	if not can_place_item_at(new_origin, item, item):
 		item.direction = old_direction
 		return false
-	var object: Node3D = cubes[old_origin.x][old_origin.y]
+	var object: Node3D = rug_objects[old_origin.x][old_origin.y] if _is_rug(item) else cubes[old_origin.x][old_origin.y]
 	_clear_item_cells(item)
+	if _is_rug(item): rug_objects[old_origin.x][old_origin.y] = null
 	item.grid_origin = new_origin
 	_write_footprint(new_origin, item)
 	if is_instance_valid(object):
 		object.rotation_degrees.y = -(item.direction - Item.SOUTH) * 90.0
 		object.position = get_footprint_center(new_origin, item)
-		cubes[new_origin.x][new_origin.y] = object
+		if _is_rug(item): rug_objects[new_origin.x][new_origin.y] = object
+		else: cubes[new_origin.x][new_origin.y] = object
 	grid_changed.emit(grid)
 	return true
 

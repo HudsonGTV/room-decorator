@@ -28,6 +28,7 @@ var wall_origin: Vector2i = Vector2i(-1, -1)
 
 # Origin cell of a placed item. All cells under the footprint share this item.
 var grid_origin: Vector2i = Vector2i(-1, -1)
+var on_tabletop: bool = false
 
 # Floor footprints are based on the imported GLB X/Z bounds in meters,
 # rounded up to the nearest 1 m grid cell. X is width; Z is depth.
@@ -93,6 +94,9 @@ static func visual_height_for_asset(asset_name: String) -> float:
 
 static func should_stretch_width(asset_name: String) -> bool:
 	return asset_name == "LovelyLoveseat"
+
+static func can_place_on_table(asset_name: String) -> bool:
+	return asset_name in ["BotanicalBookends", "MyKindaZen"]
 
 static func visual_scale_for_asset(asset_name: String) -> Vector3:
 	return Vector3(1.0, 1.1, 1.1) if asset_name == "LovelyLoveseat" else Vector3.ONE
