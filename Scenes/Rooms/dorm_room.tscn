@@ -1,0 +1,178 @@
+[gd_scene format=3 uid="uid://uu8maoj2esg6"]
+
+[ext_resource type="Script" uid="uid://u3y8qn2xpsek" path="res://Scripts/Room/room_controller.gd" id="1_2bj0j"]
+[ext_resource type="Script" uid="uid://0n6yddii402f" path="res://Scripts/Items/item_placer.gd" id="1_bmn5f"]
+[ext_resource type="Script" uid="uid://by7q2gjpy0alk" path="res://Scripts/Room/grid_manager.gd" id="2_nrdml"]
+[ext_resource type="Texture2D" uid="uid://bxre2skcxqa3" path="res://Assets/textures/hinoki_planks_diff_4k.jpg" id="2_p175k"]
+[ext_resource type="PackedScene" uid="uid://wc72j5da1ahr" path="res://Scenes/UI/objective_manager.tscn" id="3_x6soy"]
+[ext_resource type="Script" uid="uid://dkdmub6wgafm" path="res://Scripts/UI/game_ui.gd" id="4_dw8g6"]
+[ext_resource type="PackedScene" uid="uid://b5ojmy1vundqt" path="res://Scenes/UI/shop_ui.tscn" id="5_2bj0j"]
+[ext_resource type="Script" path="res://Scripts/Room/room_lighting.gd" id="6_light"]
+[ext_resource type="Script" path="res://Scripts/Room/room_camera.gd" id="7_camera"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y8db2"]
+albedo_color = Color(1.28, 1.32, 1.24, 1)
+albedo_texture = ExtResource("2_p175k")
+roughness = 0.62
+specular_mode = 0
+metallic_specular = 0.35
+uv1_scale = Vector3(2, 2, 2)
+texture_filter = 5
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_6iah7"]
+size = Vector2(16, 16)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r33cx"]
+albedo_color = Color(0.78352344, 0.7835234, 0.7835234, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nk20c"]
+albedo_color = Color(0.91592973, 0.7874302, 0.7704585, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cqx3v"]
+size = Vector3(0.001, 0.5106201, 1.492218)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x6soy"]
+albedo_color = Color(0.9412102, 0.8093649, 0.79195136, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_y8db2"]
+size = Vector3(1.0053711, 4.4028454, 0.001)
+
+[sub_resource type="Environment" id="Environment_y8db2"]
+background_mode = 1
+background_color = Color(0.77876145, 0.84528685, 0.91352916, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.96, 0.94, 0.93, 1)
+ambient_light_energy = 0.5
+ssao_enabled = true
+ssao_radius = 0.9
+ssao_intensity = 2.0
+ssao_power = 1.4
+ssao_detail = 0.4
+ssao_light_affect = 0.15
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.9
+glow_bloom = 0.04
+glow_blend_mode = 1
+glow_hdr_threshold = 1.1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p175k"]
+albedo_color = Color(0.62, 0.48, 0.36, 1)
+albedo_texture = ExtResource("2_p175k")
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_fyorm"]
+material = SubResource("StandardMaterial3D_p175k")
+size = Vector3(16.245, 0.37, 16.375)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dybtf"]
+size = Vector3(0.3, 7.6257763, 16)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ot37g"]
+albedo_color = Color(0.8117647, 0.69803923, 0.68235296, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="BoxMesh_rlv3a"]
+size = Vector3(16.312958, 7.591, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v2b70"]
+albedo_color = Color(0.8117647, 0.69803923, 0.68235296, 1)
+roughness = 0.92
+
+[node name="DormRoom" type="Node3D" unique_id=1421648729]
+script = ExtResource("1_2bj0j")
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=729304575 node_paths=PackedStringArray("wall_meshes", "wall_color_reference")]
+material_override = SubResource("StandardMaterial3D_y8db2")
+mesh = SubResource("PlaneMesh_6iah7")
+surface_material_override/0 = SubResource("StandardMaterial3D_r33cx")
+script = ExtResource("2_nrdml")
+wall_meshes = [NodePath("../Rightwall"), NodePath("../LeftWall"), NodePath("../RWBase"), NodePath("../LWBase")]
+wall_color_reference = NodePath("../Rightwall")
+
+[node name="ItemPlacer" type="Node" parent="." node_paths=PackedStringArray("camera", "grid_manager")]
+script = ExtResource("1_bmn5f")
+camera = NodePath("../Camera3D")
+grid_manager = NodePath("../Floor")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1867046359]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 12, -10)
+v_offset = -1.0
+projection = 1
+size = 23.0
+script = ExtResource("7_camera")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=332966641]
+transform = Transform3D(0.7525767, -0.5583349, 0.3491282, 0, 0.5301834, 0.84788305, -0.6585046, -0.63809705, 0.39900365, 0, 10, 0)
+light_color = Color(1, 0.96, 0.9, 1)
+light_energy = 1.0
+light_angular_distance = 0.0
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+shadow_opacity = 0.85
+shadow_blur = 1.0
+directional_shadow_max_distance = 60.0
+
+[node name="FillLight" type="DirectionalLight3D" parent="." unique_id=332966642]
+transform = Transform3D(-0.9363292, 0.17734417, -0.30304578, 0, 0.8630748, 0.5050764, 0.35112345, 0.4729178, -0.80812204, 0, 10, 0)
+light_color = Color(0.9, 0.93, 1, 1)
+light_energy = 0.5
+light_specular = 0.1
+
+[node name="RoomLighting" type="Node" parent="." node_paths=PackedStringArray("sun", "fill", "world_environment")]
+script = ExtResource("6_light")
+sun = NodePath("../DirectionalLight3D")
+fill = NodePath("../FillLight")
+world_environment = NodePath("../WorldEnvironment")
+
+[node name="ObjectiveManager" parent="." unique_id=924455408 node_paths=PackedStringArray("grid_manager") instance=ExtResource("3_x6soy")]
+grid_manager = NodePath("../Floor")
+
+[node name="Rightwall" type="MeshInstance3D" parent="." unique_id=1679593796]
+transform = Transform3D(17.301195, 0, 0, 0, 15, 0, 0, 0, 10.722294, -7.991349, 3.83, 0.019793749)
+visible = false
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_nk20c")
+mesh = SubResource("BoxMesh_cqx3v")
+
+[node name="LeftWall" type="MeshInstance3D" parent="." unique_id=1985702601]
+transform = Transform3D(15.914522, 0, 0, 0, 1.7242445, 0, 0, 0, 1.1494963, -36.729694, 7.799406, -14.794463)
+visible = false
+cast_shadow = 0
+material_override = SubResource("StandardMaterial3D_x6soy")
+mesh = SubResource("BoxMesh_y8db2")
+
+[node name="GameUI" type="CanvasLayer" parent="." unique_id=281494728 node_paths=PackedStringArray("placer", "lighting")]
+script = ExtResource("4_dw8g6")
+placer = NodePath("../ItemPlacer")
+lighting = NodePath("../RoomLighting")
+
+[node name="ShopLayer" type="CanvasLayer" parent="." unique_id=1629838020]
+
+[node name="ShopUI" parent="ShopLayer" unique_id=509413833 node_paths=PackedStringArray("game_ui") instance=ExtResource("5_2bj0j")]
+game_ui = NodePath("../../GameUI")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=2108908818]
+environment = SubResource("Environment_y8db2")
+
+[node name="FloorBase" type="MeshInstance3D" parent="." unique_id=769892550]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.085, -0.195, 0.17)
+mesh = SubResource("BoxMesh_fyorm")
+
+[node name="RWBase" type="MeshInstance3D" parent="." unique_id=101152007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.142, 3.7828882, 0.02)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_dybtf")
+surface_material_override/0 = SubResource("StandardMaterial3D_ot37g")
+
+[node name="LWBase" type="MeshInstance3D" parent="." unique_id=1769736605]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.136, 3.8, 8.15)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_rlv3a")
+surface_material_override/0 = SubResource("StandardMaterial3D_v2b70")
+
+[connection signal="grid_changed" from="Floor" to="ObjectiveManager" method="update_objectives"]
+[connection signal="defeated" from="ObjectiveManager" to="." method="_on_objective_manager_defeated"]
+[connection signal="request_update" from="ObjectiveManager" to="Floor" method="_on_objective_manager_request_update"]
+[connection signal="won" from="ObjectiveManager" to="." method="_on_objective_manager_won"]

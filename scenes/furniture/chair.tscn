@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://did5kckrf7pfi"]
-
-[node name="armchair" type="Node3D" unique_id=289392995]
-
-[node name="armchair2" parent="." unique_id=745084378]
-transform = Transform3D(1.7, 0, 0, 0, 1.7, 0, 0, 0, 1.7, 0, 0, 0)

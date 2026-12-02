@@ -1,7 +1,0 @@
-[gd_scene format=3 uid="uid://bnyprwh1vnt80"]
-
-[ext_resource type="PackedScene" uid="uid://b2eim7tqqv1aw" path="res://Assets/dorm_furniture_models/bed.glb" id="1_akt7f"]
-
-[node name="Bed" type="Node3D" unique_id=811573638]
-
-[node name="bed2" parent="." unique_id=588780367 instance=ExtResource("1_akt7f")]

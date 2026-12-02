@@ -1,8 +1,0 @@
-[gd_scene format=3 uid="uid://dm8iciil782do"]
-
-[ext_resource type="PackedScene" uid="uid://cv3sik5e4728u" path="res://Assets/dorm_furniture_models/lamp.glb" id="1_nmfm8"]
-
-[node name="lamp" type="Node3D" unique_id=1540834862]
-
-[node name="lamp2" parent="." unique_id=870092599 instance=ExtResource("1_nmfm8")]
-transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)

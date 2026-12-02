@@ -1,0 +1,58 @@
+[gd_scene format=3 uid="uid://0slefabegcmh"]
+
+[ext_resource type="Script" uid="uid://b6u03o2nga2w5" path="res://Scripts/Levels/objective.gd" id="1_k4b1s"]
+[ext_resource type="Texture2D" uid="uid://bg6fvttffgw5w" path="res://Assets/ui/objective_fail.png" id="1_t3ko0"]
+[ext_resource type="Theme" uid="uid://dxu60n5wcgkhu" path="res://Themes/utd_theme.tres" id="1_unlii"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gs80q"]
+bg_color = Color(1, 0.7882353, 0.47058824, 1)
+
+[sub_resource type="Theme" id="Theme_oq2jl"]
+PanelContainer/styles/panel = SubResource("StyleBoxFlat_gs80q")
+
+[node name="ObjectiveDisplay" type="PanelContainer" unique_id=1066009620]
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -54.5
+offset_right = 275.0
+offset_bottom = 11.5
+grow_vertical = 2
+theme = ExtResource("1_unlii")
+script = ExtResource("1_k4b1s")
+
+[node name="Hbox" type="HBoxContainer" parent="." unique_id=1584903506]
+layout_mode = 2
+theme = SubResource("Theme_oq2jl")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Hbox" unique_id=847190727]
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="Progress" type="TextureRect" parent="Hbox/VBoxContainer" unique_id=761780014]
+layout_mode = 2
+size_flags_vertical = 3
+texture = ExtResource("1_t3ko0")
+expand_mode = 4
+stretch_mode = 5
+
+[node name="Fraction" type="Label" parent="Hbox/VBoxContainer" unique_id=848214356]
+layout_mode = 2
+size_flags_vertical = 8
+size_flags_stretch_ratio = 5.42
+theme = ExtResource("1_unlii")
+theme_override_colors/font_color = Color(0.3882353, 0.2509804, 0.2235294, 1)
+text = "1/1"
+horizontal_alignment = 1
+
+[node name="Description" type="Label" parent="Hbox" unique_id=1598415209]
+custom_maximum_size = Vector2(250, 100)
+layout_mode = 2
+size_flags_horizontal = 2
+size_flags_vertical = 0
+offset_transform_enabled = true
+offset_transform_position = Vector2(11.955, 0)
+theme = ExtResource("1_unlii")
+theme_override_colors/font_color = Color(0.3882353, 0.2509804, 0.2235294, 1)
+text = "THIS IS A TEST LABEL WHAT HAPPENS AS  I INCLUDE MORE AND MORE AND MORE"
+autowrap_mode = 2
