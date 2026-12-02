@@ -75,6 +75,10 @@ var timer_label: Label
 var objectives_label: Label
 var result_label: Label
  
+var title_label: Label
+var lighting_button: Button
+const NIGHT_BLUE = Color("#3E4A7A")
+ 
 # SETUP: build the interface and connect backend signals.
 func _ready() -> void:
 	# Stop setup early if required scene references are missing
@@ -104,6 +108,9 @@ func _ready() -> void:
 # Funiture path and dictionary of category keywords
 const FURNITURE_PATH = "res://Assets/dorm_furniture_models/"
 const ICON_PATH = "res://Assets/icons/"
+ 
+# Models kept on disk but not sold: ceiling fixtures need ceiling placement, which the room doesn't have yet.
+const EXCLUDED_ASSETS = ["DonTrippLightFixture"]
  
 const CATEGORY_KEYWORDS = {
 	"Lighting": ["lamp", "lightfixture"],
@@ -230,6 +237,8 @@ func create_catalog() -> void:
 		
 		# remove file extension
 		var item_name = file_name.get_basename()
+		if item_name in EXCLUDED_ASSETS:
+			continue
 		
 		# identify category
 		var category = get_category(item_name)
@@ -426,6 +435,7 @@ func create_ui() -> void:
 	var title = make_label("Decorating My Dorm", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
+	title_label = title
  
 	# optional challenge timer
 	if use_simple_challenge:
@@ -516,6 +526,23 @@ func create_ui() -> void:
 		save_button.offset_right = build_button.offset_right
 		save_button.offset_bottom = build_button.offset_top - 12
 		save_button.offset_top = save_button.offset_bottom - 44
+
+		# Day/Night lighting toggle sits above Save.
+		var lighting := _get_lighting()
+		if lighting != null:
+			lighting_button = Button.new()
+			lighting_button.focus_mode = Control.FOCUS_NONE
+			lighting_button.pressed.connect(func():
+				AudioManager.play_menu_sfx()
+				lighting.toggle())
+			root.add_child(lighting_button)
+			lighting_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+			lighting_button.offset_left = build_button.offset_left
+			lighting_button.offset_right = build_button.offset_right
+			lighting_button.offset_bottom = save_button.offset_top - 12
+			lighting_button.offset_top = lighting_button.offset_bottom - 44
+			lighting.mode_changed.connect(_on_lighting_changed)
+			_on_lighting_changed(lighting.is_night)
 	
 	# =========================================================================
 	
@@ -662,10 +689,29 @@ func get_catalog_items() -> Array[Item]:
 			result.append(item)
 	return result
  
-# SAVE ROOM (Room Design only): store furniture, Comet Cash and inventory.
+func _get_lighting() -> RoomLighting:
+	return get_parent().get_node_or_null("RoomLighting") as RoomLighting
+ 
+# The button names the mode it switches to; the title turns light on the night sky.
+func _on_lighting_changed(night: bool) -> void:
+	if lighting_button != null:
+		lighting_button.text = "Day" if night else "Night"
+		var color := PEACH if night else NIGHT_BLUE
+		var text_color := INK if night else CREAM
+		lighting_button.add_theme_stylebox_override("normal", make_style(color, 22))
+		lighting_button.add_theme_stylebox_override("hover", make_style(color.lightened(0.10), 22))
+		lighting_button.add_theme_stylebox_override("pressed", make_style(color.darkened(0.08), 22))
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			lighting_button.add_theme_color_override(state, text_color)
+	if title_label != null:
+		title_label.add_theme_color_override("font_color", CREAM if night else INK)
+ 
+# SAVE ROOM (Room Design only): store furniture, Comet Cash, inventory and lighting.
 func save_room() -> void:
 	AudioManager.play_menu_sfx()
-	if RoomSave.save_room(placer.grid_manager, get_catalog_items()):
+	var lighting := _get_lighting()
+	var night := lighting != null and lighting.is_night
+	if RoomSave.save_room(placer.grid_manager, get_catalog_items(), night):
 		update_message("Room saved!")
 	else:
 		update_message("Could not save the room.")

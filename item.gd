@@ -112,13 +112,15 @@ static func visual_height_for_asset(asset_name: String) -> float:
 			return 2.0
 		"TinytLiving_MiracleMirror":
 			return 3.0
+		"TheModernDeskLamp":
+			return 1.0
 	return 0.0
  
 static func should_stretch_width(asset_name: String) -> bool:
 	return asset_name == "LovelyLoveseat"
  
 static func can_place_on_table(asset_name: String) -> bool:
-	return asset_name in ["BotanicalBookends", "MyKindaZen"]
+	return asset_name in ["BotanicalBookends", "MyKindaZen", "TheModernDeskLamp"]
  
 static func visual_scale_for_asset(asset_name: String) -> Vector3:
 	return Vector3(1.0, 1.1, 1.1) if asset_name == "LovelyLoveseat" else Vector3.ONE

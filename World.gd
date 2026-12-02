@@ -3,9 +3,10 @@ var jumpscare_scene = preload("res://jumpscare.tscn")
 var level = 1
 @export var free_decorate_demo: bool = true
 
-# The room is dim by default so lamps matter. Raise these to brighten it.
-@export_range(0.0, 1.5) var ambient_energy: float = 0.25	# general fill light
-@export_range(0.0, 2.0) var sun_energy: float = 0.45		# the directional light
+# Daytime brightness. Lamps are off by day and the night look is set in
+# RoomLighting, so lower these only if daytime should be dimmer.
+@export_range(0.0, 1.5) var ambient_energy: float = 0.5	# general fill light
+@export_range(0.0, 2.0) var sun_energy: float = 1.0		# the directional light
 
 func _enter_tree() -> void:
 	free_decorate_demo = bool(get_tree().get_meta("free_decorate_demo", free_decorate_demo))
@@ -21,6 +22,10 @@ func _apply_room_lighting() -> void:
 	var sun := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if sun != null:
 		sun.light_energy = sun_energy
+	# The day/night blend starts from these values, so re-read them.
+	var lighting := get_node_or_null("RoomLighting") as RoomLighting
+	if lighting != null:
+		lighting.capture_day()
 
 func _ready():
 	_apply_room_lighting()
@@ -30,6 +35,8 @@ func _ready():
 		if RoomSave.load_room($Floor, $GameUI.get_catalog_items()):
 			$Camera3D.state_changed.emit()
 			$GameUI.update_message("Welcome back! Your saved room is loaded.")
+			if RoomSave.saved_night():
+				$RoomLighting.set_night(true, false)
 		$ObjectiveManager.reset_objectives()
 		$ObjectiveManager/Timer.stop()
 		$ObjectiveManager.hide()

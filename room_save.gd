@@ -12,7 +12,7 @@ static func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
  
 # `catalog` is every purchasable Item from GameUI (see GameUI.get_catalog_items).
-static func save_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
+static func save_room(grid_manager: GridManager, catalog: Array[Item], night: bool = false) -> bool:
 	var placed: Array = []
 	for item in _unique_floor_items(grid_manager):
 		placed.append({
@@ -44,6 +44,7 @@ static func save_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 		"inventory": inventory,
 		"placed": placed,
 		"wall_color": grid_manager.get_wall_color_html(),	# "" = original walls
+		"night": night,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
@@ -110,6 +111,13 @@ static func load_room(grid_manager: GridManager, catalog: Array[Item]) -> bool:
 		if by_name.has(item_name):
 			PlayerProperties.inventory[(by_name[item_name] as Item).id] = int(saved_inventory[item_name])
 	return true
+ 
+# Whether the saved room was last saved with night lighting on.
+static func saved_night() -> bool:
+	if not has_save():
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return data is Dictionary and bool(data.get("night", false))
  
 static func _unique_floor_items(grid_manager: GridManager) -> Array[Item]:
 	var seen := {}

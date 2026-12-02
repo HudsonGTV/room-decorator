@@ -37,8 +37,6 @@ var _wall_default_color: Color = FALLBACK_WALL_COLOR
 var _wall_material: StandardMaterial3D
 var _walls_collected: bool = false
  
-# Brightness of every lighting item's glow (its reach and color come from the Item).
-const LIGHT_ENERGY := 2.5
  
 # shared resources so every cube doesn't allocate its own mesh
 var _cube_mesh: BoxMesh
@@ -148,6 +146,7 @@ func set_wall_color(color: Color) -> void:
 	_collect_walls()
 	if _wall_material == null:
 		_wall_material = StandardMaterial3D.new()
+		_wall_material.roughness = 0.92	# matte paint, like the default walls
 	_wall_material.albedo_color = color
 	for wall in _wall_meshes:
 		wall.material_override = _wall_material
@@ -359,10 +358,8 @@ func _render_item(item: Item) -> Node3D:
 		material.albedo_color = _color_for_item(item)
 		mesh.material_override = material
 		object.add_child(mesh)
-	# Lighting items carry their own light, so it moves, rotates and is freed with the item.
-	if item.is_light():
-		object.add_child(_make_item_light(item, model_top))
 	add_child(object)
+	_add_lamp_glow(object, model, item, model_top)
 	if item.placement_type == "wall":
 		var horizontal := (item.wall_origin.x + (item.wall_footprint.x - 1) * 0.5 + 0.5 - WALL_GRID_WIDTH / 2.0) * WALL_CELL_SIZE
 		var vertical := (item.wall_origin.y + (item.wall_footprint.y - 1) * 0.5 + 0.5) * WALL_CELL_SIZE
@@ -393,17 +390,89 @@ func _render_item(item: Item) -> Node3D:
 				for z in range(footprint.y):
 					tabletop_heights[item.grid_origin.x + x][item.grid_origin.y + z] = rendered_surface_height
 	return object
-# A soft point light near the top of the lamp, using the item's radius and color.
-# Shadows are off on purpose: the light sits inside the lamp's own shade and would
-# otherwise be blocked by it.
-func _make_item_light(item: Item, model_height: float) -> OmniLight3D:
+# Where each lamp model emits light, in the model's own (unscaled) space,
+# measured from the GLB geometry. Reach and color come from the Item
+# (light_radius / light_color); these only say where the light and glow are.
+#   light:    the OmniLight position (just outside the bulb / inside the shade)
+#   strength: brightness relative to a floor lamp
+#   bulb:     optional small glowing bulb visible through the shade opening
+#   shade_y:  optional height band of the model that glows like a lit shade
+const LAMP_FIXTURES := {
+	"TheModernDeskLamp": {
+		"light": Vector3(0.10, 0.415, 0.0),
+		"strength": 0.55,
+		"bulb": Vector3(0.072, 0.44, 0.0),
+		"bulb_radius": 0.032,
+	},
+	"LampWithoutStorage": {
+		"light": Vector3(0.0, 1.68, 0.0),
+		"strength": 1.0,
+		"shade_y": Vector2(1.52, 1.845),
+	},
+}
+const LAMP_SHADE_SHADER := preload("res://lamp_shade_glow.gdshader")
+
+# Lighting items carry their own light (and glowing bulb or shade), so it moves,
+# rotates and is freed with the item. Brightness follows RoomLighting: off by
+# day, on at night. Shadows are off on purpose: the light sits inside the
+# lamp's own shade and would otherwise be blocked by it.
+func _add_lamp_glow(object: Node3D, model: Node3D, item: Item, model_top: float) -> void:
+	if not item.is_light():
+		return
+	var fixture: Dictionary = LAMP_FIXTURES.get(item.name, {})
+	var strength: float = fixture.get("strength", 1.0)
+	# Model space -> object space, including the fit scale applied by the holder.
+	var light_position := Vector3(0.0, model_top * 0.85, 0.0)
+	if model != null and fixture.has("light"):
+		var to_object := object.global_transform.affine_inverse() * model.global_transform
+		light_position = to_object * (fixture.light as Vector3)
+
 	var light := OmniLight3D.new()
 	light.name = "ItemLight"
-	light.omni_range = item.light_radius
+	light.position = light_position
 	light.light_color = item.light_color
-	light.light_energy = LIGHT_ENERGY
-	light.position = Vector3(0.0, model_height * 0.85, 0.0)
-	return light
+	light.set_meta("strength", strength)
+	light.light_energy = RoomLighting.lamp_energy * strength
+	light.omni_range = item.light_radius
+	light.omni_attenuation = 1.4
+	light.light_specular = 0.2
+	light.visible = RoomLighting.lamp_energy > 0.0
+	light.add_to_group(RoomLighting.LAMP_GROUP)
+	object.add_child(light)
+
+	if model != null and fixture.has("bulb"):
+		var bulb := MeshInstance3D.new()
+		bulb.name = "LampBulb"
+		var sphere := SphereMesh.new()
+		sphere.radius = fixture.bulb_radius
+		sphere.height = fixture.bulb_radius * 2.0
+		bulb.mesh = sphere
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = item.light_color.lightened(0.4)
+		material.emission_enabled = true
+		material.emission = item.light_color
+		material.emission_energy_multiplier = RoomLighting.glow_strength * 3.0
+		bulb.material_override = material
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bulb.position = fixture.bulb
+		bulb.set_meta("glow_base", 3.0)
+		bulb.add_to_group(RoomLighting.GLOW_GROUP)
+		bulb.visible = RoomLighting.glow_strength > 0.0
+		model.add_child(bulb)
+
+	if model != null and fixture.has("shade_y"):
+		var band: Vector2 = fixture.shade_y
+		for mesh_instance in model.find_children("*", "MeshInstance3D", true, false):
+			var glow := ShaderMaterial.new()
+			glow.shader = LAMP_SHADE_SHADER
+			glow.set_shader_parameter("glow_color", item.light_color)
+			glow.set_shader_parameter("band", band)
+			glow.set_shader_parameter("to_model", model.global_transform.affine_inverse() * (mesh_instance as Node3D).global_transform)
+			glow.set_shader_parameter("strength", RoomLighting.glow_strength * 1.6)
+			(mesh_instance as MeshInstance3D).material_overlay = glow
+			mesh_instance.set_meta("glow_base", 1.6)
+			mesh_instance.add_to_group(RoomLighting.GLOW_GROUP)
  
 func _collect_model_bounds(node: Node3D, parent_transform: Transform3D, points: Array[Vector3]) -> void:
 	var node_transform := parent_transform * node.transform
